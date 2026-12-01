@@ -1,0 +1,56 @@
+name: Check Upstream Updates
+
+on:
+  schedule:
+    # 每 6 小时检查一次（UTC 时间）
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: '检查过去多少小时内的提交（默认 6 小时，测试可填 720）'
+        required: false
+        default: '6'
+        type: string
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check upstream commits and notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          UPSTREAM_REPO: wujimol/SillyTavern-Auto-Rewrite
+          BRANCH: main
+          HOURS: ${{ inputs.hours || '6' }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Error: DISCORD_WEBHOOK_URL secret is not set."
+            exit 1
+          fi
+
+          SINCE=$(date -u -d "${HOURS} hours ago" +%Y-%m-%dT%H:%M:%SZ)
+          RESPONSE=$(curl -sS "https://api.github.com/repos/${UPSTREAM_REPO}/commits?sha=${BRANCH}&since=${SINCE}")
+
+          if ! echo "$RESPONSE" | jq -e 'type == "array"' >/dev/null 2>&1; then
+            echo "Unexpected GitHub API response: $RESPONSE"
+            exit 1
+          fi
+
+          COUNT=$(echo "$RESPONSE" | jq 'length')
+          if [ "$COUNT" -eq 0 ]; then
+            echo "No new commits in the last ${HOURS} hours."
+            exit 0
+          fi
+
+          SUMMARY=$(echo "$RESPONSE" | jq -r '.[:5] | .[] | "- [`" + .sha[:7] + "`](" + .html_url + ") " + (.commit.message | split("\n")[0]) + " — *" + .commit.author.name + "*"')
+
+          PAYLOAD=$(jq -n \
+            --arg repo "$UPSTREAM_REPO" \
+            --arg count "$COUNT" \
+            --arg summary "$SUMMARY" \
+            '{
+              content: ("🔔 上游仓库 **" + $repo + "** 有 **" + $count + "** 条新提交：\n" + $summary + "\n\n查看并同步：https://github.com/hikorido/SillyTavern-Auto-Rewrite")
+            }')
+
+          curl -sSf -X POST -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"
+          echo "Discord notification sent for ${COUNT} commit(s)."
