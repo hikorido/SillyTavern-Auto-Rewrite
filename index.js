@@ -265,6 +265,7 @@ function settings() {
     if (!all[KEY] || typeof all[KEY] !== 'object') all[KEY] = {};
     let changed = false;
     if (typeof all[KEY].auto !== 'boolean') all[KEY].auto = false;
+    if (typeof all[KEY].showInMagicWand !== 'boolean') all[KEY].showInMagicWand = true;
     if (typeof all[KEY].feedback !== 'string' || PREVIOUS_DEFAULT_FEEDBACKS.includes(all[KEY].feedback)) {
         all[KEY].feedback = DEFAULT_FEEDBACK;
         changed = true;
@@ -679,6 +680,10 @@ export function enable() {
             settings().auto = value; getContext().saveSettingsDebounced();
             if (!value) clearPending();
             if (!running) setStatus(value ? '等待下一次生成' : '自动重写已关闭');
+        },
+        onMagicWandToggle: value => {
+            settings().showInMagicWand = value;
+            getContext().saveSettingsDebounced();
         },
         onQuickChange: updateQuickDraft,
         onLibraryChange: () => { getContext().saveSettingsDebounced(); } });

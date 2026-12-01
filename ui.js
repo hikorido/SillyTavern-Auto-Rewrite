@@ -242,8 +242,27 @@ function setDropdownButton(btn, items, value) {
     btn.dataset.value = value;
 }
 
-export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation }) {
+export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation }) {
     let settingsLauncher, settingsEntry, bar, dialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
+    const positionQuickBox = () => {
+        const quickBox = bar?.querySelector('[data-quick-box]');
+        if (!quickBox || quickBox.hidden) return;
+        const sheld = document.getElementById('form_sheld');
+        const sheldRect = sheld?.getBoundingClientRect();
+        const sheldVisible = Boolean(sheldRect && sheldRect.height > 0 && sheldRect.top < window.innerHeight);
+        const bottom = sheldVisible
+            ? Math.max(12, Math.round(window.innerHeight - sheldRect.top + 8))
+            : 16;
+        const chat = document.getElementById('chat');
+        const chatRect = chat?.getBoundingClientRect();
+        const hasChat = Boolean(chatRect && chatRect.width > 0);
+        const centerX = hasChat ? Math.round(chatRect.left + chatRect.width / 2) : Math.round(window.innerWidth / 2);
+        const maxWidth = hasChat ? chatRect.width - 20 : window.innerWidth - 20;
+        const width = Math.max(220, Math.min(560, Math.round(maxWidth)));
+        quickBox.style.setProperty('--ar-quick-bottom', `${bottom}px`);
+        quickBox.style.setProperty('--ar-quick-left', `${centerX}px`);
+        quickBox.style.setProperty('--ar-quick-width', `${width}px`);
+    };
     const ensureBarVisible = (forceBottom = false) => {
         if (!bar?.isConnected || bar.hidden) return;
         const chat = document.getElementById('chat');
@@ -547,7 +566,13 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             root.querySelector('[data-route-summary]').textContent = route.error || settings.model || route.model || '跟随当前模型';
         }
         if (bar) bar.querySelector('[data-auto]').checked = settings.auto;
+        const showInMagicWand = settings.showInMagicWand !== false;
+        if (settingsEntry) {
+            const wandToggle = settingsEntry.querySelector('[data-magic-wand-toggle]');
+            if (wandToggle) wandToggle.checked = showInMagicWand;
+        }
         if (settingsLauncher) {
+            settingsLauncher.hidden = !showInMagicWand;
             settingsLauncher.dataset.auto = String(settings.auto);
             settingsLauncher.title = `正文重写设置 · 自动重写${settings.auto ? '已开启' : '已关闭'}`;
         }
@@ -620,10 +645,11 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         </div>`;
         const quickInput = root.querySelector('[data-quick-input]');
         const resizeQuickInput = () => {
+            const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
             quickInput.style.height = 'auto';
-            const nextHeight = Math.min(quickInput.scrollHeight + 2, 96);
+            const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
             quickInput.style.height = `${nextHeight}px`;
-            quickInput.style.overflowY = quickInput.scrollHeight + 2 > 96 ? 'auto' : 'hidden';
+            quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
         };
         root.querySelector('[data-rewrite]').addEventListener('click', () => onRewrite(shown?.reply));
         root.querySelector('[data-quick-toggle]').addEventListener('click', () => {
@@ -754,10 +780,14 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         const quickInput = bar.querySelector('[data-quick-input]');
         if (quickInput.value !== quick.text) {
             quickInput.value = quick.text;
+        }
+        if (quickOpen) {
+            positionQuickBox();
+            const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
             quickInput.style.height = 'auto';
-            const nextHeight = Math.min(quickInput.scrollHeight + 2, 96);
+            const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
             quickInput.style.height = `${nextHeight}px`;
-            quickInput.style.overflowY = quickInput.scrollHeight + 2 > 96 ? 'auto' : 'hidden';
+            quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
         }
         quickInput.disabled = view.busy;
         const quickModeBtn = bar.querySelector('[data-quick-mode]');
@@ -802,8 +832,20 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             settingsEntry = document.createElement('div');
             settingsEntry.id = 'auto-rewrite-settings-entry';
             settingsEntry.className = 'extension_container auto-rewrite-entry';
-            settingsEntry.innerHTML = '<span class="auto-rewrite-entry-icon"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i></span><span class="auto-rewrite-entry-title">正文重写</span><button type="button" class="menu_button auto-rewrite-entry-button" aria-label="打开正文重写设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="auto-rewrite-settings-dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>设置</span></button>';
+            settingsEntry.innerHTML = `<div class="auto-rewrite-entry-head">
+                <span class="auto-rewrite-entry-icon"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i></span>
+                <span class="auto-rewrite-entry-title">正文重写</span>
+                <button type="button" class="menu_button auto-rewrite-entry-button" aria-label="打开正文重写设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="auto-rewrite-settings-dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>设置</span></button>
+            </div>
+            <label class="auto-rewrite-entry-switch">
+                <span>在魔棒菜单显示</span>
+                <input type="checkbox" role="switch" data-magic-wand-toggle aria-label="在魔棒菜单显示重写设置">
+            </label>`;
             settingsEntry.querySelector('button').addEventListener('click', openSettings);
+            settingsEntry.querySelector('[data-magic-wand-toggle]').addEventListener('change', event => {
+                onMagicWandToggle?.(event.target.checked);
+                sync();
+            });
             settingsTarget.append(settingsEntry);
         }
         const toolsMenu = document.getElementById('extensionsMenu');
@@ -826,15 +868,22 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             observer.observe(chat, { childList: true });
         }
         if (!chatResizeObserver && chat) {
-            chatResizeObserver = new ResizeObserver(() => ensureBarVisible(Boolean(shown?.busy)));
+            chatResizeObserver = new ResizeObserver(() => {
+                ensureBarVisible(Boolean(shown?.busy));
+                positionQuickBox();
+            });
             chatResizeObserver.observe(chat);
         }
+        window.addEventListener('resize', positionQuickBox);
+        window.visualViewport?.addEventListener('resize', positionQuickBox);
         sync(); refresh();
     }
     return { install, refresh, sync, openSettings, openLibrary: library.open, dispose() {
         disposed = true;
         library.dispose();
         document.removeEventListener('visibilitychange', onVisibility);
+        window.removeEventListener('resize', positionQuickBox);
+        window.visualViewport?.removeEventListener('resize', positionQuickBox);
         observer?.disconnect();
         chatResizeObserver?.disconnect();
         toolbarObserver.disconnect();
