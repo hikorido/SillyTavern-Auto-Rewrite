@@ -307,9 +307,9 @@ function composerBusy() {
 
 function rewriteBlocker(ctx = getContext()) {
     if (core.isChatSaving) return '正在保存聊天';
-    const stream = ctx.streamingProcessor;
+    const stream = core.is_send_press ? ctx.streamingProcessor : null;
     if (stream?.isFinished || stream?.isFinalizing || stream?.isStopped) return '正在完成回复收尾';
-    if (core.is_send_press || stream) return '正在生成回复';
+    if (core.is_send_press) return '正在生成回复';
     if (core.swipeState === SWIPE_STATE.SWIPING) return '正在切换回复版本';
     if (core.swipeState === SWIPE_STATE.EDITING
         || document.querySelector('#chat :is(.edit_textarea, .reasoning_edit_textarea, .mes_edit_textarea)')) return '正在编辑消息';
