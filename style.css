@@ -85,7 +85,17 @@
     overflow: visible;
     z-index: 5;
 }
+#chat > .mes:has(> .auto-rewrite-actions[data-quick-open="true"]) {
+    padding-bottom: 10px !important;
+}
 #chat > .mes > .auto-rewrite-actions[data-quick-open="true"] {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: auto;
+    padding: 8px 12px 0;
+    margin-top: 4px;
     z-index: 25;
 }
 .auto-rewrite-row {
@@ -378,6 +388,13 @@ button.auto-rewrite-combo-btn.is-loading { opacity: 1; color: #3E5B6D; }
 @media (max-width: 640px) {
     #chat > .mes > .auto-rewrite-actions {
         padding: 0 66px 0 46px;
+    }
+    #chat > .mes > .auto-rewrite-actions[data-quick-open="true"] {
+        padding: 8px 8px 0;
+    }
+    .auto-rewrite-quick-box {
+        flex-direction: column;
+        align-items: stretch;
     }
     .auto-rewrite-row {
         gap: 5px;
