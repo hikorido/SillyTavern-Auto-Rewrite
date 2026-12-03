@@ -645,6 +645,9 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     from { opacity: 0; transform: translate(-50%, 6px); }
     to { opacity: 1; transform: translate(-50%, 0); }
 }
+.auto-rewrite-quick-box[hidden] {
+    display: none !important;
+}
 .auto-rewrite-quick-box {
     pointer-events: auto;
     position: fixed;
@@ -709,7 +712,10 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     color: #3E5B6D !important;
 }
 @media (prefers-reduced-motion: reduce) {
-    .auto-rewrite-quick-box { animation: none; }
+    .auto-rewrite-quick-box[hidden] {
+    display: none !important;
+}
+.auto-rewrite-quick-box { animation: none; }
 }
 
 /* ==========================================================================
@@ -1049,6 +1055,9 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
 }
 
 /* ---------- Inline quick feedback box ---------- */
+.auto-rewrite-quick-box[hidden] {
+    display: none !important;
+}
 .auto-rewrite-quick-box {
     align-items: flex-end;
     gap: 6px;
