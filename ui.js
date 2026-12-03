@@ -604,8 +604,10 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
     };
     const mountQuickBox = box => {
         const formSheld = document.getElementById('form_sheld');
-        if (formSheld?.parentElement) {
-            if (box.nextElementSibling !== formSheld) formSheld.before(box);
+        if (formSheld) {
+            if (box.parentElement !== formSheld || formSheld.firstElementChild !== box) {
+                formSheld.prepend(box);
+            }
             return;
         }
         const chat = document.getElementById('chat');
