@@ -667,34 +667,6 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     box-shadow: 0 4px 14px rgba(62, 91, 109, .14);
     animation: autoRewriteQuickPopUp 180ms cubic-bezier(.22, 1, .36, 1);
 }
-.auto-rewrite-quick-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 2px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #3E5B6D;
-}
-.auto-rewrite-quick-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #517184;
-    cursor: pointer;
-    flex: none;
-}
-.auto-rewrite-quick-close:hover {
-    background: rgba(81, 113, 132, .14);
-    color: #3E5B6D;
-}
 .auto-rewrite-quick-body {
     display: flex;
     align-items: flex-end;

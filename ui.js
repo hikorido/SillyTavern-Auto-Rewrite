@@ -626,11 +626,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         box.className = 'auto-rewrite-quick-box';
         box.dataset.quickBox = '';
         box.hidden = true;
-        box.innerHTML = `<div class="auto-rewrite-quick-head">
-            <span class="auto-rewrite-quick-target" data-quick-target>即时修改意见</span>
-            <button type="button" class="auto-rewrite-quick-close" data-quick-close title="收起即时意见" aria-label="收起即时意见"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        </div>
-        <div class="auto-rewrite-quick-body">
+        box.innerHTML = `<div class="auto-rewrite-quick-body">
             <textarea class="auto-rewrite-quick-input" rows="1" placeholder="输入即时修改意见…（Ctrl+Enter 立即重写）" aria-label="即时修改意见" data-quick-input></textarea>
             <div class="auto-rewrite-quick-actions">
                 <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
@@ -652,9 +648,6 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                 event.preventDefault();
                 onQuickChange?.({ open: false });
             }
-        });
-        box.querySelector('[data-quick-close]').addEventListener('click', () => {
-            onQuickChange?.({ open: false });
         });
         box.querySelector('[data-quick-mode]').addEventListener('click', () => {
             const nextMode = shown?.quick?.mode === 'replace' ? 'append' : 'replace';
@@ -802,7 +795,6 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         if (quickOpen || quickBox) {
             const box = ensureQuickBox();
             box.hidden = !quickOpen;
-            box.querySelector('[data-quick-target]').textContent = `针对 #${view.reply.index} 楼的即时修改意见`;
             const quickInput = box.querySelector('[data-quick-input]');
             if (quickInput.value !== quick.text) {
                 quickInput.value = quick.text;
