@@ -803,10 +803,6 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
 
 /* ---------- Inline footer buttons (no floating capsule, level with swipe arrows) ---------- */
 #chat > .mes > .auto-rewrite-actions {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
     animation: ar-bar-in .2s var(--ar-out) both;
 }
 .auto-rewrite-indicator { color: var(--ar-accent-icon); }
