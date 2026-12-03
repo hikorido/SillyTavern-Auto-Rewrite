@@ -1083,15 +1083,15 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     border-color: #517184;
     box-shadow: 0 0 0 3px rgba(81, 113, 132, .16);
 }
-.auto-rewrite-actions .auto-rewrite-quick-mode,
-.auto-rewrite-actions .auto-rewrite-quick-run {
+.auto-rewrite-quick-box .auto-rewrite-quick-mode,
+.auto-rewrite-quick-box .auto-rewrite-quick-run {
     height: 32px !important;
     min-height: 32px !important;
     border-radius: 8px !important;
     font-size: .78em !important;
     align-self: flex-end;
 }
-.auto-rewrite-actions .auto-rewrite-quick-mode {
+.auto-rewrite-quick-box .auto-rewrite-quick-mode {
     min-width: 48px;
     padding: 0 10px !important;
     border: 1px solid var(--ar-hairline) !important;
@@ -1100,13 +1100,13 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     font-weight: 500;
     opacity: 1;
 }
-.auto-rewrite-actions .auto-rewrite-quick-mode[data-mode="replace"] {
+.auto-rewrite-quick-box .auto-rewrite-quick-mode[data-mode="replace"] {
     border-color: rgba(81, 113, 132, .52) !important;
     background: #B8CDDD !important;
     color: #3E5B6D !important;
     font-weight: 600;
 }
-.auto-rewrite-actions .auto-rewrite-quick-run {
+.auto-rewrite-quick-box .auto-rewrite-quick-run {
     padding: 0 12px !important;
     border: 1px solid rgba(81, 113, 132, .46) !important;
     background: #B8CDDD !important;
@@ -1114,17 +1114,17 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     font-weight: 600;
     opacity: 1;
 }
-.auto-rewrite-actions .auto-rewrite-quick-run i {
+.auto-rewrite-quick-box .auto-rewrite-quick-run i {
     color: #517184 !important;
 }
-.auto-rewrite-actions .auto-rewrite-quick-run:disabled {
+.auto-rewrite-quick-box .auto-rewrite-quick-run:disabled {
     opacity: .48 !important;
     border-color: var(--ar-hairline) !important;
     background: #DCE7F0 !important;
     color: #517184 !important;
     box-shadow: none !important;
 }
-.auto-rewrite-actions .auto-rewrite-quick-run:disabled i {
+.auto-rewrite-quick-box .auto-rewrite-quick-run:disabled i {
     color: inherit !important;
     opacity: .65;
 }

@@ -243,9 +243,8 @@ function setDropdownButton(btn, items, value) {
 }
 
 export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation }) {
-    let settingsLauncher, settingsEntry, bar, dialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
+    let settingsLauncher, settingsEntry, bar, quickBox, dialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
     const positionQuickBox = () => {
-        const quickBox = bar?.querySelector('[data-quick-box]');
         if (!quickBox || quickBox.hidden) return;
         const sheld = document.getElementById('form_sheld');
         const sheldRect = sheld?.getBoundingClientRect();
@@ -637,46 +636,18 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         <div class="auto-rewrite-buttons">
             <label class="auto-rewrite-quick-toggle" title="生成结束后自动重写一次"><input type="checkbox" role="switch" aria-label="自动重写" data-auto><span>自动重写</span></label>
             <button type="button" class="auto-rewrite-icon-button" data-settings title="重写设置" aria-label="重写设置" aria-haspopup="dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
-        </div></div>
-        <div class="auto-rewrite-quick-box" data-quick-box hidden>
-            <textarea class="auto-rewrite-quick-input" rows="1" placeholder="输入即时修改意见…（Ctrl+Enter 立即重写）" aria-label="即时修改意见" data-quick-input></textarea>
-            <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
-            <button type="button" class="auto-rewrite-primary auto-rewrite-quick-run" data-quick-run title="按当前即时修改意见立即重写"><i class="fa-solid fa-play" aria-hidden="true"></i><span>立即重写</span></button>
-        </div>`;
-        const quickInput = root.querySelector('[data-quick-input]');
-        const resizeQuickInput = () => {
-            const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
-            quickInput.style.height = 'auto';
-            const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
-            quickInput.style.height = `${nextHeight}px`;
-            quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
-        };
+        </div></div>`;
         root.querySelector('[data-rewrite]').addEventListener('click', () => onRewrite(shown?.reply));
         root.querySelector('[data-quick-toggle]').addEventListener('click', () => {
             const nextOpen = !shown?.quick?.open;
             onQuickChange?.({ open: nextOpen });
-            if (nextOpen) requestAnimationFrame(() => { resizeQuickInput(); quickInput.focus(); });
+            if (nextOpen) requestAnimationFrame(() => {
+                const box = ensureQuickBox();
+                const input = box.querySelector('[data-quick-input]');
+                resizeQuickInput(input);
+                input.focus();
+            });
         });
-        quickInput.addEventListener('input', () => {
-            resizeQuickInput();
-            onQuickChange?.({ text: quickInput.value });
-        });
-        quickInput.addEventListener('keydown', event => {
-            event.stopPropagation();
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                event.preventDefault();
-                const runBtn = root.querySelector('[data-quick-run]');
-                if (!runBtn.disabled) onRewrite(shown?.reply);
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                onQuickChange?.({ open: false });
-            }
-        });
-        root.querySelector('[data-quick-mode]').addEventListener('click', () => {
-            const nextMode = shown?.quick?.mode === 'replace' ? 'append' : 'replace';
-            onQuickChange?.({ mode: nextMode });
-        });
-        root.querySelector('[data-quick-run]').addEventListener('click', () => onRewrite(shown?.reply));
         root.querySelector('[data-jump]').addEventListener('click', () => {
             if (shown?.busy) void onVersions();
             else onJump(shown?.reply, shown?.link?.target);
@@ -684,6 +655,47 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         root.querySelector('[data-auto]').addEventListener('change', event => { onAuto(event.target.checked); sync(); refresh(); });
         root.querySelector('[data-settings]').addEventListener('click', openSettings);
         return root;
+    };
+    const resizeQuickInput = quickInput => {
+        if (!quickInput) return;
+        const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
+        quickInput.style.height = 'auto';
+        const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
+        quickInput.style.height = `${nextHeight}px`;
+        quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
+    };
+    const ensureQuickBox = () => {
+        if (quickBox?.isConnected) return quickBox;
+        quickBox = document.createElement('div');
+        quickBox.className = 'auto-rewrite-quick-box';
+        quickBox.dataset.quickBox = '';
+        quickBox.hidden = true;
+        quickBox.innerHTML = `<textarea class="auto-rewrite-quick-input" rows="1" placeholder="输入即时修改意见…（Ctrl+Enter 立即重写）" aria-label="即时修改意见" data-quick-input></textarea>
+            <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
+            <button type="button" class="auto-rewrite-primary auto-rewrite-quick-run" data-quick-run title="按当前即时修改意见立即重写"><i class="fa-solid fa-play" aria-hidden="true"></i><span>立即重写</span></button>`;
+        const quickInput = quickBox.querySelector('[data-quick-input]');
+        quickInput.addEventListener('input', () => {
+            resizeQuickInput(quickInput);
+            onQuickChange?.({ text: quickInput.value });
+        });
+        quickInput.addEventListener('keydown', event => {
+            event.stopPropagation();
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                event.preventDefault();
+                const runBtn = quickBox.querySelector('[data-quick-run]');
+                if (!runBtn.disabled) onRewrite(shown?.reply);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                onQuickChange?.({ open: false });
+            }
+        });
+        quickBox.querySelector('[data-quick-mode]').addEventListener('click', () => {
+            const nextMode = shown?.quick?.mode === 'replace' ? 'append' : 'replace';
+            onQuickChange?.({ mode: nextMode });
+        });
+        quickBox.querySelector('[data-quick-run]').addEventListener('click', () => onRewrite(shown?.reply));
+        document.body.appendChild(quickBox);
+        return quickBox;
     };
     function render() {
         if (disposed) return;
@@ -699,6 +711,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             bar.remove();
         }
         if (!host) {
+            if (quickBox) quickBox.hidden = true;
             inlineNetworkLabel?.classList.remove('auto-rewrite-inline-network');
             inlineNetworkLabel = null;
             clearInterval(clock);
@@ -775,22 +788,18 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         quickToggle.setAttribute('aria-expanded', String(quickOpen));
         quickToggle.classList.toggle('is-active', quickOpen || hasQuickText);
         bar.querySelector('[data-quick-dot]').hidden = !hasQuickText;
-        const quickBox = bar.querySelector('[data-quick-box]');
-        quickBox.hidden = !quickOpen;
-        const quickInput = bar.querySelector('[data-quick-input]');
+        const box = ensureQuickBox();
+        box.hidden = !quickOpen;
+        const quickInput = box.querySelector('[data-quick-input]');
         if (quickInput.value !== quick.text) {
             quickInput.value = quick.text;
         }
         if (quickOpen) {
             positionQuickBox();
-            const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
-            quickInput.style.height = 'auto';
-            const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
-            quickInput.style.height = `${nextHeight}px`;
-            quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
+            resizeQuickInput(quickInput);
         }
         quickInput.disabled = view.busy;
-        const quickModeBtn = bar.querySelector('[data-quick-mode]');
+        const quickModeBtn = box.querySelector('[data-quick-mode]');
         const isReplace = quick.mode === 'replace';
         quickInput.placeholder = isReplace
             ? '仅用模式：请填写本轮修改意见…（Ctrl+Enter 重写）'
@@ -801,7 +810,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             ? '当前：仅用（只发送这条即时意见，跳过常驻意见库）。点击切换为「追加」'
             : '当前：追加（保留常驻意见，并把这条即时意见以最高优先级附在末尾）。点击切换为「仅用」';
         quickModeBtn.disabled = view.busy;
-        const quickRunBtn = bar.querySelector('[data-quick-run]');
+        const quickRunBtn = box.querySelector('[data-quick-run]');
         const needText = isReplace && !hasQuickText;
         quickRunBtn.disabled = view.busy || view.waiting || !view.canRewrite || needText;
         quickRunBtn.title = needText
@@ -893,6 +902,6 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         for (const request of requests.values()) request.abort();
         requests.clear();
         inlineNetworkLabel?.classList.remove('auto-rewrite-inline-network');
-        dialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); forms.clear();
+        dialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); quickBox?.remove(); forms.clear();
     } };
 }
