@@ -662,11 +662,20 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
     box-shadow: 0 4px 14px rgba(62, 91, 109, .14);
     animation: autoRewriteQuickPopUp 180ms cubic-bezier(.22, 1, .36, 1);
 }
+.auto-rewrite-quick-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: none;
+}
 .auto-rewrite-quick-input {
     flex: 1 1 auto;
+    width: 100%;
     min-width: 0;
     min-height: 34px;
-    max-height: min(36vh, 240px);
+    overflow-y: hidden;
+    resize: none;
     margin: 0;
     padding: 6px 10px;
     box-sizing: border-box;
@@ -784,6 +793,10 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
 
 /* ---------- Inline footer buttons (no floating capsule, level with swipe arrows) ---------- */
 #chat > .mes > .auto-rewrite-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     animation: ar-bar-in .2s var(--ar-out) both;
 }
 .auto-rewrite-indicator { color: var(--ar-accent-icon); }
@@ -1063,7 +1076,8 @@ details[open] > .auto-rewrite-disclosure::after { transform: rotate(225deg); }
 }
 .auto-rewrite-quick-input {
     min-height: 32px;
-    max-height: min(36vh, 240px);
+    overflow-y: hidden;
+    resize: none;
     padding: 6px 10px;
     border-radius: 8px;
     border: 1px solid var(--ar-hairline);

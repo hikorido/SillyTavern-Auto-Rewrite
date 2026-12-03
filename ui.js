@@ -608,8 +608,10 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         root.setAttribute('aria-label', '正文重写');
         root.innerHTML = `<div class="auto-rewrite-quick-box" data-quick-box hidden>
             <textarea class="auto-rewrite-quick-input" rows="1" placeholder="输入即时修改意见…（Ctrl+Enter 立即重写）" aria-label="即时修改意见" data-quick-input></textarea>
-            <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
-            <button type="button" class="auto-rewrite-primary auto-rewrite-quick-run" data-quick-run title="按当前即时修改意见立即重写"><i class="fa-solid fa-play" aria-hidden="true"></i><span>立即重写</span></button>
+            <div class="auto-rewrite-quick-actions">
+                <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
+                <button type="button" class="auto-rewrite-primary auto-rewrite-quick-run" data-quick-run title="按当前即时修改意见立即重写"><i class="fa-solid fa-play" aria-hidden="true"></i><span>立即重写</span></button>
+            </div>
         </div>
         <div class="auto-rewrite-row"><div class="auto-rewrite-main">
             <button type="button" class="auto-rewrite-primary" data-rewrite><i class="fa-solid fa-pen-nib" aria-hidden="true"></i><span>重写正文</span></button>
@@ -664,11 +666,9 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
     };
     const resizeQuickInput = quickInput => {
         if (!quickInput) return;
-        const maxH = Math.max(120, Math.min(240, Math.round(window.innerHeight * 0.36)));
         quickInput.style.height = 'auto';
-        const nextHeight = Math.min(quickInput.scrollHeight + 2, maxH);
-        quickInput.style.height = `${nextHeight}px`;
-        quickInput.style.overflowY = quickInput.scrollHeight + 2 > maxH ? 'auto' : 'hidden';
+        quickInput.style.height = `${quickInput.scrollHeight + 2}px`;
+        quickInput.style.overflowY = 'hidden';
     };
     function render() {
         if (disposed) return;
