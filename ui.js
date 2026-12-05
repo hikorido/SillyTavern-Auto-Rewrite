@@ -639,19 +639,25 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             // Sync Prompt Injection card
             const injSummary = summarizeRewriterPromptStatus(settings);
             root.querySelector('[data-inj-summary]').textContent = injSummary.summaryText;
+            const injEnabled = Boolean(settings.rewriterPrompt?.enabled);
             const injEnabledEl = root.querySelector('[data-inj-enabled]');
-            injEnabledEl.checked = Boolean(settings.rewriterPrompt?.enabled);
+            injEnabledEl.checked = injEnabled;
             injEnabledEl.disabled = busy;
             const injListEl = root.querySelector('[data-inj-list]');
+            injListEl.hidden = !injEnabled;
             const injEntries = settings.rewriterPrompt?.entries || [];
-            if (!injListEl.contains(document.activeElement)) {
+            const activeEl = document.activeElement;
+            const editingInjText = injListEl.contains(activeEl)
+                && (/^(TEXTAREA|SELECT)$/i.test(activeEl?.tagName) || (activeEl?.tagName === 'INPUT' && activeEl?.type !== 'checkbox'));
+            if (!editingInjText) {
                 injListEl.innerHTML = injEntries.length ? injEntries.map(entry => `
-                    <div class="auto-rewrite-inj-item" data-inj-id="${escapeHtml(entry.id)}">
+                    <div class="auto-rewrite-inj-item ${entry.enabled ? '' : 'is-disabled'}" data-inj-id="${escapeHtml(entry.id)}">
                         <div class="auto-rewrite-inj-item-head">
                             <label class="auto-rewrite-quick-toggle"><input type="checkbox" data-inj-field="enabled" ${entry.enabled ? 'checked' : ''} ${busy ? 'disabled' : ''}><span>启用</span></label>
                             <input type="text" class="text_pole auto-rewrite-inj-name" data-inj-field="name" value="${escapeHtml(entry.name)}" placeholder="条目名称" ${busy ? 'disabled' : ''}>
                             <button type="button" class="auto-rewrite-icon-button auto-rewrite-inj-del" data-inj-del title="删除此条" ${busy ? 'disabled' : ''}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                         </div>
+                        ${entry.enabled ? `
                         <div class="auto-rewrite-inj-meta">
                             <label>位置<select data-inj-field="position" ${busy ? 'disabled' : ''}>
                                 <option value="after_all" ${entry.position === 'after_all' ? 'selected' : ''}>全部之后</option>
@@ -666,7 +672,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                             </select></label>
                             ${entry.position === 'in_chat' ? `<label>深度<input type="number" min="0" max="20" data-inj-field="depth" value="${Number(entry.depth) || 0}" ${busy ? 'disabled' : ''}></label>` : ''}
                         </div>
-                        <textarea class="text_pole auto-rewrite-inj-content" rows="3" data-inj-field="content" placeholder="输入重写阶段附加提示词（支持宏）…" ${busy ? 'disabled' : ''}>${escapeHtml(entry.content)}</textarea>
+                        <textarea class="text_pole auto-rewrite-inj-content" rows="3" data-inj-field="content" placeholder="输入重写阶段附加提示词（支持宏）…" ${busy ? 'disabled' : ''}>${escapeHtml(entry.content)}</textarea>` : ''}
                     </div>`).join('') : '<p class="auto-rewrite-model-hint">暂无条目，点击上方按钮添加模板或空白条目。</p>';
             }
 
