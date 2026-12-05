@@ -1,10 +1,18 @@
 import * as core from '../../../../script.js';
 import { getContext } from '../../../extensions.js';
+import { getPresetManager } from '../../../preset-manager.js';
+import { promptManager, settingsToUpdate } from '../../../openai.js';
 import { SWIPE_STATE } from '../../../constants.js';
 import { hasPendingFileAttachment } from '../../../chats.js';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import { createRewriteUI } from './ui.js';
 import { createModelRouting } from './model-routing.js';
+import { createPresetRouting } from './preset-routing.js';
+import { createStaleStreamGuard } from './stream-guard.js';
+import { inspectMvuExtraStatus, prepareDeferredMvuForJob, rollbackDeferredMvuSeed, triggerMvuExtraAnalysis } from './mvu-defer.js';
+import { normalizeRewriterPromptSettings, buildRewriterPromptPlan, applyRewriterExtensionPrompts, clearRewriterExtraPrompts } from './rewriter-prompt.js';
+import { detectEcosystemCompat, inspectPayloadBudget } from './eco-inspector.js';
+import { computeTextDiff } from './diff-engine.js';
 import { normalizeEntry, ensureFeedbackLibrary, composedFeedback, rebindCharacter } from './feedback-library.js';
 import { createBackgroundScheduler, disposeBackgroundDelays } from './background-scheduler.js';
 import { mvuBusy, mvuFeedback, prepareMvu, resetMvuFeedback, finishMvu, syncMvuChat, waitMvuWindow } from './mvu-compat.js';
@@ -259,6 +267,13 @@ function updateQuickDraft(patch = {}) {
     ui?.refresh();
 }
 const routing = createModelRouting();
+const presetRouting = createPresetRouting({
+    getContext,
+    getPresetManager,
+    settingsToUpdate,
+    getPromptManager: () => promptManager,
+});
+const streamGuard = createStaleStreamGuard();
 
 function settings() {
     const all = getContext().extensionSettings;
@@ -266,6 +281,9 @@ function settings() {
     let changed = false;
     if (typeof all[KEY].auto !== 'boolean') all[KEY].auto = false;
     if (typeof all[KEY].showInMagicWand !== 'boolean') all[KEY].showInMagicWand = true;
+    if (typeof all[KEY].deferMvuExtraAnalysis !== 'boolean') { all[KEY].deferMvuExtraAnalysis = false; changed = true; }
+    if (typeof all[KEY].rewriterPresetPromptsOnly !== 'boolean') { all[KEY].rewriterPresetPromptsOnly = false; changed = true; }
+    if (normalizeRewriterPromptSettings(all[KEY])) changed = true;
     if (typeof all[KEY].feedback !== 'string' || PREVIOUS_DEFAULT_FEEDBACKS.includes(all[KEY].feedback)) {
         all[KEY].feedback = DEFAULT_FEEDBACK;
         changed = true;
@@ -307,9 +325,12 @@ function composerBusy() {
 
 function rewriteBlocker(ctx = getContext()) {
     if (core.isChatSaving) return '正在保存聊天';
-    const stream = core.is_send_press ? ctx.streamingProcessor : null;
-    if (stream?.isFinished || stream?.isFinalizing || stream?.isStopped) return '正在完成回复收尾';
-    if (core.is_send_press) return '正在生成回复';
+    const streamMsg = streamGuard.classify(ctx.streamingProcessor, {
+        isSendPress: core.is_send_press,
+        isChatSaving: core.isChatSaving,
+        isSwiping: core.swipeState === SWIPE_STATE.SWIPING,
+    });
+    if (streamMsg) return streamMsg;
     if (core.swipeState === SWIPE_STATE.SWIPING) return '正在切换回复版本';
     if (core.swipeState === SWIPE_STATE.EDITING
         || document.querySelector('#chat :is(.edit_textarea, .reasoning_edit_textarea, .mes_edit_textarea)')) return '正在编辑消息';
@@ -555,8 +576,14 @@ ${quickText}`)
         timing: { startedAt: automatic && Number.isFinite(firstStarted) ? Math.min(firstStarted, now) : now, rewriteStartedAt: now } };
     running = job;
     setStatus('正在准备重写');
+    let mvuDeferRes = { active: false, seeded: false };
     try {
+        if (settings().deferMvuExtraAnalysis) {
+            mvuDeferRes = prepareDeferredMvuForJob(ctx, job);
+            job.mvuDeferred = mvuDeferRes.active;
+        }
         prepareMvu(job);
+        job.extraPromptPlan = buildRewriterPromptPlan(settings());
         const instruction = feedback + (job.mvu?.active ? mvuFeedback : '');
         if (canRewriteInplace()) {
             await prepareInplace(job, instruction);
@@ -572,12 +599,16 @@ ${quickText}`)
             await ctx.eventSource.emit(ctx.eventTypes.USER_MESSAGE_RENDERED, index);
             if (!sameJob(job) || getContext().chat.at(-1) !== message) throw new Error('重写已取消或聊天已变化');
             resetMvuFeedback(job);
+            applyRewriterExtensionPrompts(ctx, job, 'normal', {
+                promptTypes: core.extension_prompt_types,
+                promptRoles: core.extension_prompt_roles,
+            });
         }
         if (!sameJob(job)) throw new Error('重写已取消或聊天已变化');
         if (composerBusy()) {
             throw new Error('输入框中出现了新草稿或附件，本次重写已停止');
         }
-        if (job.mvu?.active) {
+        if (job.mvu?.active && (!job.mvuDeferred || mvuBusy())) {
             setStatus('等待 MVU 解析窗口');
             await waitMvuWindow(mvuReadyAt, () => sameJob(job) && (job.inplace ? ownsInplace(job) : getContext().chat.at(-1) === job.feedback));
             if (composerBusy()) throw new Error('输入框中出现了新草稿或附件，本次重写已停止');
@@ -585,6 +616,7 @@ ${quickText}`)
         // Keep the native event/tool pipeline. CC uses the real swipe handler;
         // older/non-CC installations retain the ordinary-turn fallback.
         job.route = routing.acquire({ ...settings() }, () => sameJob(job) && job.generating && !mvuBusy());
+        job.presetRoute = presetRouting.acquire({ ...settings() });
         job.networkLabelAtStart = document.querySelector('#generation_network_status > [role="status"]');
         job.generating = true;
         setStatus(`${automatic ? '正在自动重写' : '正在重写'} · ${job.route.label}`);
@@ -615,12 +647,25 @@ ${quickText}`)
             }
         }
         setStatus(job.stopRequested ? '已停止，当前重写稿已保留，原稿仍在上一版' : '重写已完成，原稿已保存为上一版');
+        if (job.mvuDeferred && !job.stopRequested && !job.cancelled) {
+            setTimeout(async () => {
+                try {
+                    const res = await triggerMvuExtraAnalysis(getContext());
+                    if (res?.triggered) setStatus('重写已完成，已自动触发一次 MVU 额外模型解析');
+                } catch (err) {
+                    console.warn('[Auto Rewrite] Deferred MVU trigger failed:', err);
+                }
+            }, 250);
+        }
         if (job.mvuPending) {
             globalThis.toastr?.info(job.stopRequested
                 ? '重写稿已保留；变量尚未解析完成，暂沿用本轮初始状态，请在正文完整后重新解析变量。'
                 : '重写稿已保留；未收到新的 MVU 变量快照，已暂沿用本轮初始变量，如需更新请手动重新解析变量。');
         }
     } catch (error) {
+        if (mvuDeferRes?.seeded && !job.completed) {
+            rollbackDeferredMvuSeed(job.source, mvuDeferRes.rollbackInfo);
+        }
         job.timing.finishedAt ??= Date.now();
         if (!job.settled && job.stopRequested && job.stoppedDraft && sameJob(job)) {
             // Keep the stopped reply and its recovery receipt if a save/listener
@@ -640,6 +685,8 @@ ${quickText}`)
         if (!job.cancelled) console.error('[Auto Rewrite]', error);
     } finally {
         clearInplacePrompts(job);
+        clearRewriterExtraPrompts(getContext(), job);
+        job.presetRoute?.release();
         job.route?.release();
         job.notice?.finish(Boolean(job.completed && !job.cancelled && !job.stopRequested));
         showStaging();
@@ -686,7 +733,36 @@ export function enable() {
             getContext().saveSettingsDebounced();
         },
         onQuickChange: updateQuickDraft,
-        onLibraryChange: () => { getContext().saveSettingsDebounced(); } });
+        onLibraryChange: () => { getContext().saveSettingsDebounced(); },
+        getEcosystemCompat: detectEcosystemCompat,
+        getMvuDeferStatus: () => inspectMvuExtraStatus(getContext()),
+        getPresetRouting: () => presetRouting.describe(settings()),
+        inspectPayloadBudget: () => {
+            const target = latestReply();
+            return inspectPayloadBudget({
+                draftText: target?.text || '',
+                targetIndex: target?.index,
+                baseFeedback: composedFeedback(settings()).text,
+                extraPromptText: buildRewriterPromptPlan(settings()).entries.map(e => e.content).join('\n'),
+                contextTurns: 6,
+                maxInputChars: 0,
+            });
+        },
+        computeTextDiff,
+        getDiffFloors: () => {
+            const ctx = getContext();
+            const list = Array.isArray(ctx?.chat) ? ctx.chat : [];
+            const floors = [];
+            for (let i = list.length - 1; i >= 0; i--) {
+                const m = list[i];
+                if (!m || m.is_user || m.is_system) continue;
+                const swipes = Array.isArray(m.swipes) && m.swipes.length ? m.swipes : [m.mes || ''];
+                if (swipes.length >= 2) {
+                    floors.push({ index: i, name: m.name || ctx.name2 || 'AI', swipes, swipeId: m.swipe_id ?? 0 });
+                }
+            }
+            return floors;
+        } });
     ui.install();
     subscribe(events.APP_READY, () => { ui?.install(); void recoverInterrupted(); });
     subscribe(events.SETTINGS_LOADED, () => { ui?.sync(); ui?.refresh(); });
@@ -820,6 +896,7 @@ function resumeBackgroundWork() {
 
 export function disable() {
     installed = false;
+    streamGuard.reset();
     clearPending(); cycle = null;
     scheduler?.dispose(); scheduler = null;
     disposeBackgroundDelays();

@@ -4,6 +4,7 @@ import { SWIPE_DIRECTION, SWIPE_SOURCE } from '../../../constants.js';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import { REVISION, keyOf } from './revisions.js';
 import { restoreMvu, commitMvu, mergeSwipeVariables, finishMvu, mvuTransaction } from './mvu-compat.js';
+import { applyRewriterExtensionPrompts, clearRewriterExtraPrompts } from './rewriter-prompt.js';
 
 const TRANSACTION = 'auto_rewrite_inplace';
 const clone = value => structuredClone(value);
@@ -82,7 +83,9 @@ export function ownsInplace(job) {
 }
 
 export function clearInplacePrompts(job) {
-    for (const key of job?.injectionKeys ?? []) delete getContext().extensionPrompts[key];
+    const ctx = getContext();
+    for (const key of job?.injectionKeys ?? []) delete ctx.extensionPrompts[key];
+    clearRewriterExtraPrompts(ctx, job);
 }
 
 export function updateInplacePrompts(job, type = 'swipe') {
@@ -99,6 +102,10 @@ export function updateInplacePrompts(job, type = 'swipe') {
         depth, true, core.extension_prompt_roles.ASSISTANT);
     getContext().setExtensionPrompt(job.injectionKeys[1], feedback, core.extension_prompt_types.IN_CHAT,
         depth, true, core.extension_prompt_roles.USER);
+    applyRewriterExtensionPrompts(getContext(), job, type, {
+        promptTypes: core.extension_prompt_types,
+        promptRoles: core.extension_prompt_roles,
+    });
 }
 
 export async function prepareInplace(job, feedback) {

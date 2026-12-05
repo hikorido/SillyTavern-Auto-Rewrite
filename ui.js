@@ -1,4 +1,13 @@
 import { createFeedbackLibraryUI } from './feedback-library-ui.js';
+import { REWRITER_PROMPT_TEMPLATES, createEntryFromTemplate, summarizeRewriterPromptStatus } from './rewriter-prompt.js';
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 function duration(ms) {
     const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -242,8 +251,8 @@ function setDropdownButton(btn, items, value) {
     btn.dataset.value = value;
 }
 
-export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation }) {
-    let settingsLauncher, settingsEntry, bar, quickBox, dialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
+export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation, getEcosystemCompat, getMvuDeferStatus, getPresetRouting, inspectPayloadBudget, computeTextDiff, getDiffFloors }) {
+    let settingsLauncher, settingsEntry, bar, quickBox, dialog, budgetDialog, diffDialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
     const ensureBarVisible = (forceBottom = false) => {
         if (!bar?.isConnected || bar.hidden) return;
         const chat = document.getElementById('chat');
@@ -330,6 +339,19 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                 </div>
             </section>
             <div data-feedback-library-placeholder></div>
+            <details class="auto-rewrite-model-card auto-rewrite-extra-card" data-inj-card aria-label="重写阶段提示词注入">
+                <summary class="auto-rewrite-disclosure"><b>重写阶段提示词注入</b><span data-inj-summary>已关闭</span></summary>
+                <div class="auto-rewrite-extra-body">
+                    <div class="auto-rewrite-inj-toolbar">
+                        <label class="auto-rewrite-quick-toggle"><input type="checkbox" role="switch" data-inj-enabled><span>启用重写阶段附加提示词</span></label>
+                        <div class="auto-rewrite-inj-tpl-btns">
+                            ${REWRITER_PROMPT_TEMPLATES.map(t => `<button type="button" class="auto-rewrite-mini-btn" data-inj-add="${t.key}">+ ${escapeHtml(t.name.replace(/（.*）/, ''))}</button>`).join('')}
+                            <button type="button" class="auto-rewrite-mini-btn" data-inj-add="">+ 空白</button>
+                        </div>
+                    </div>
+                    <div class="auto-rewrite-inj-list" data-inj-list></div>
+                </div>
+            </details>
             <details open class="auto-rewrite-model-card" aria-label="模型与 API 设置">
                 <summary class="auto-rewrite-disclosure"><b>模型设置</b><span data-route-summary></span></summary>
                 <div class="auto-rewrite-route-group" data-group="main">
@@ -349,6 +371,18 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                     <p class="auto-rewrite-model-hint" data-model-hint></p>
                 </div>
                 </details>
+            <details class="auto-rewrite-model-card auto-rewrite-extra-card" data-eco-card aria-label="生态兼容与体量体检">
+                <summary class="auto-rewrite-disclosure"><b>生态兼容与体量体检</b><span data-eco-summary></span></summary>
+                <div class="auto-rewrite-extra-body">
+                    <div class="auto-rewrite-eco-pills" data-eco-pills></div>
+                    <div class="auto-rewrite-eco-actions">
+                        <button type="button" class="auto-rewrite-primary-btn" data-open-budget><i class="fa-solid fa-gauge-high" aria-hidden="true"></i><span>预览输入体量（零消耗）</span></button>
+                        <button type="button" class="auto-rewrite-mini-btn" data-open-diff><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>版本对比 (Diff)</span></button>
+                    </div>
+                    <label class="auto-rewrite-setting-toggle auto-rewrite-sub-toggle"><span><b>MVU「额外模型解析」延迟联动</b></span><input type="checkbox" data-mvu-defer></label>
+                    <p class="auto-rewrite-model-hint" data-mvu-defer-hint></p>
+                </div>
+            </details>
             <p class="auto-rewrite-status" data-status role="status"></p>`;
         root.querySelector('[data-auto]').addEventListener('change', event => { onAuto(event.target.checked); sync(); refresh(); });
         root.querySelector('[data-feedback-library-placeholder]').replaceWith(library.summary());
@@ -444,6 +478,61 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         });
         rewritePickerBtn.addEventListener('click', () => openRewriteModels());
         root.querySelector('[data-refresh-models]').addEventListener('click', () => triggerRefresh(root, 'rewrite', 'modelsMessage', onRefreshModels));
+
+        // Prompt injection handlers
+        root.querySelector('[data-inj-enabled]').addEventListener('change', event => {
+            const s = getSettings();
+            s.rewriterPrompt.enabled = event.target.checked;
+            onLibraryChange?.();
+            sync();
+        });
+        for (const btn of root.querySelectorAll('[data-inj-add]')) {
+            btn.addEventListener('click', () => {
+                const s = getSettings();
+                s.rewriterPrompt.enabled = true;
+                s.rewriterPrompt.entries.push(createEntryFromTemplate(btn.dataset.injAdd || ''));
+                onLibraryChange?.();
+                sync();
+            });
+        }
+        const injList = root.querySelector('[data-inj-list]');
+        injList.addEventListener('change', event => {
+            const item = event.target.closest('[data-inj-id]');
+            if (!item) return;
+            const entry = getSettings().rewriterPrompt?.entries?.find(e => e.id === item.dataset.injId);
+            if (!entry) return;
+            const field = event.target.dataset.injField;
+            if (field === 'enabled') entry.enabled = event.target.checked;
+            else if (field === 'name') entry.name = event.target.value;
+            else if (field === 'position') entry.position = event.target.value;
+            else if (field === 'role') entry.role = event.target.value;
+            else if (field === 'depth') entry.depth = Math.max(0, Math.min(20, Number(event.target.value) || 0));
+            else if (field === 'content') entry.content = event.target.value;
+            onLibraryChange?.();
+            if (field === 'position' || field === 'enabled') sync();
+        });
+        injList.addEventListener('click', event => {
+            const delBtn = event.target.closest('[data-inj-del]');
+            if (!delBtn) return;
+            const item = delBtn.closest('[data-inj-id]');
+            const entries = getSettings().rewriterPrompt?.entries;
+            if (!item || !Array.isArray(entries)) return;
+            const idx = entries.findIndex(e => e.id === item.dataset.injId);
+            if (idx >= 0) {
+                entries.splice(idx, 1);
+                onLibraryChange?.();
+                sync();
+            }
+        });
+
+        // Ecosystem & Diff handlers
+        root.querySelector('[data-open-budget]').addEventListener('click', () => { void openBudgetModal(); });
+        root.querySelector('[data-open-diff]').addEventListener('click', () => openDiffModal());
+        root.querySelector('[data-mvu-defer]').addEventListener('change', event => {
+            onRoute({ deferMvuExtraAnalysis: event.target.checked });
+            sync();
+        });
+
         forms.add(root);
         return root;
     };
@@ -546,6 +635,58 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                 ? '模型选择支持聊天补全 API；未指定时仍沿用当前连接。'
                 : root.dataset.modelsMessage || '');
             root.querySelector('[data-route-summary]').textContent = route.error || settings.model || route.model || '跟随当前模型';
+
+            // Sync Prompt Injection card
+            const injSummary = summarizeRewriterPromptStatus(settings);
+            root.querySelector('[data-inj-summary]').textContent = injSummary.summaryText;
+            const injEnabledEl = root.querySelector('[data-inj-enabled]');
+            injEnabledEl.checked = Boolean(settings.rewriterPrompt?.enabled);
+            injEnabledEl.disabled = busy;
+            const injListEl = root.querySelector('[data-inj-list]');
+            const injEntries = settings.rewriterPrompt?.entries || [];
+            if (!injListEl.contains(document.activeElement)) {
+                injListEl.innerHTML = injEntries.length ? injEntries.map(entry => `
+                    <div class="auto-rewrite-inj-item" data-inj-id="${escapeHtml(entry.id)}">
+                        <div class="auto-rewrite-inj-item-head">
+                            <label class="auto-rewrite-quick-toggle"><input type="checkbox" data-inj-field="enabled" ${entry.enabled ? 'checked' : ''} ${busy ? 'disabled' : ''}><span>启用</span></label>
+                            <input type="text" class="text_pole auto-rewrite-inj-name" data-inj-field="name" value="${escapeHtml(entry.name)}" placeholder="条目名称" ${busy ? 'disabled' : ''}>
+                            <button type="button" class="auto-rewrite-icon-button auto-rewrite-inj-del" data-inj-del title="删除此条" ${busy ? 'disabled' : ''}><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="auto-rewrite-inj-meta">
+                            <label>位置<select data-inj-field="position" ${busy ? 'disabled' : ''}>
+                                <option value="after_all" ${entry.position === 'after_all' ? 'selected' : ''}>全部之后</option>
+                                <option value="in_chat" ${entry.position === 'in_chat' ? 'selected' : ''}>聊天内</option>
+                                <option value="after_main" ${entry.position === 'after_main' ? 'selected' : ''}>主提示词后</option>
+                                <option value="before_main" ${entry.position === 'before_main' ? 'selected' : ''}>主提示词前</option>
+                            </select></label>
+                            <label>角色<select data-inj-field="role" ${busy ? 'disabled' : ''}>
+                                <option value="system" ${entry.role === 'system' ? 'selected' : ''}>system</option>
+                                <option value="user" ${entry.role === 'user' ? 'selected' : ''}>user</option>
+                                <option value="assistant" ${entry.role === 'assistant' ? 'selected' : ''}>assistant</option>
+                            </select></label>
+                            ${entry.position === 'in_chat' ? `<label>深度<input type="number" min="0" max="20" data-inj-field="depth" value="${Number(entry.depth) || 0}" ${busy ? 'disabled' : ''}></label>` : ''}
+                        </div>
+                        <textarea class="text_pole auto-rewrite-inj-content" rows="3" data-inj-field="content" placeholder="输入重写阶段附加提示词（支持宏）…" ${busy ? 'disabled' : ''}>${escapeHtml(entry.content)}</textarea>
+                    </div>`).join('') : '<p class="auto-rewrite-model-hint">暂无条目，点击上方按钮添加模板或空白条目。</p>';
+            }
+
+            // Sync Ecosystem & MVU Defer card
+            const eco = getEcosystemCompat ? getEcosystemCompat() : { mvu: false, baibai: false, qqj: false, acu: false };
+            const connectedCount = [eco.mvu, eco.baibai, eco.qqj, eco.acu].filter(Boolean).length;
+            root.querySelector('[data-eco-summary]').textContent = `${connectedCount}/4 已连接`;
+            root.querySelector('[data-eco-pills]').innerHTML = [
+                ['MVU', eco.mvu],
+                ['柏宝书', eco.baibai],
+                ['千千结', eco.qqj],
+                ['数据库', eco.acu],
+            ].map(([label, ok]) => `<span class="auto-rewrite-eco-pill ${ok ? 'is-ok' : ''}">${label}：${ok ? '已连接' : '未检测到'}</span>`).join('');
+            const mvuDeferToggle = root.querySelector('[data-mvu-defer]');
+            mvuDeferToggle.checked = Boolean(settings.deferMvuExtraAnalysis);
+            mvuDeferToggle.disabled = busy;
+            const mvuStatus = getMvuDeferStatus ? getMvuDeferStatus() : null;
+            const mvuHint = root.querySelector('[data-mvu-defer-hint]');
+            mvuHint.textContent = mvuStatus ? mvuStatus.message : '';
+            mvuHint.dataset.state = mvuStatus?.state || '';
         }
         if (bar) bar.querySelector('[data-auto]').checked = settings.auto;
         const showInMagicWand = settings.showInMagicWand !== false;
@@ -559,6 +700,140 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             settingsLauncher.title = `正文重写设置 · 自动重写${settings.auto ? '已开启' : '已关闭'}`;
         }
     };
+    const createSubModal = (title, extraClass = '') => {
+        const modal = document.createElement('dialog');
+        modal.className = `auto-rewrite-dialog auto-rewrite-submodal ${extraClass}`.trim();
+        const heading = document.createElement('div');
+        heading.className = 'auto-rewrite-dialog-heading';
+        heading.innerHTML = `<div><h3>${escapeHtml(title)}</h3></div><button type="button" class="auto-rewrite-icon-button" aria-label="关闭"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`;
+        const body = document.createElement('div');
+        body.className = 'auto-rewrite-submodal-body';
+        heading.querySelector('button').addEventListener('click', () => modal.close());
+        modal.addEventListener('click', event => { if (event.target === modal) modal.close(); });
+        modal.append(heading, body);
+        document.body.append(modal);
+        modal.showModal();
+        return { modal, body };
+    };
+
+    const openBudgetModal = async () => {
+        if (budgetDialog) { budgetDialog.close(); budgetDialog.remove(); budgetDialog = null; }
+        const { modal, body } = createSubModal('重写上下文体量体检（全文零截断 · 零 API 消耗）');
+        budgetDialog = modal;
+        modal.addEventListener('close', () => { if (budgetDialog === modal) budgetDialog = null; modal.remove(); });
+        body.innerHTML = '<p class="auto-rewrite-model-hint">正在本地只读汇总当前上下文体量…</p>';
+        try {
+            const info = await inspectPayloadBudget?.();
+            if (!info) { body.innerHTML = '<p class="auto-rewrite-model-hint">无法读取上下文。</p>'; return; }
+            const maxSlot = Math.max(1, ...info.slots.map(s => s.chars));
+            body.innerHTML = `
+                <div class="auto-rewrite-budget-summary">
+                    <div class="auto-rewrite-stat-box"><b>${info.totalChars.toLocaleString()} 字</b><span>总输入体量</span></div>
+                    <div class="auto-rewrite-stat-box"><b>~${info.estTokens.toLocaleString()} tok</b><span>估算 Token</span></div>
+                    <div class="auto-rewrite-stat-box"><b>${info.truncated ? '已按预算截断' : '未截断'}</b><span>maxInputChars = ${info.maxInputChars}</span></div>
+                </div>
+                <div class="auto-rewrite-budget-section">
+                    <h4>各部分体量分布</h4>
+                    ${info.slots.map(s => `
+                        <div class="auto-rewrite-bar-row">
+                            <span>${escapeHtml(s.label)}</span>
+                            <div class="auto-rewrite-bar-track"><div class="auto-rewrite-bar-fill" style="width:${Math.round((s.chars / maxSlot) * 100)}%"></div></div>
+                            <span>${s.chars.toLocaleString()} 字</span>
+                        </div>`).join('')}
+                </div>
+                ${info.memoryBreakdown?.length ? `
+                <div class="auto-rewrite-budget-section">
+                    <h4>外部记忆明细（柏宝书 / 千千结 / 数据库 / 扩展槽）</h4>
+                    <ul class="auto-rewrite-budget-list">${info.memoryBreakdown.map(m => `<li><b>${escapeHtml(m.label)}</b>：${m.chars.toLocaleString()} 字</li>`).join('')}</ul>
+                </div>` : ''}
+                ${info.skippedExtSlots?.length ? `
+                <div class="auto-rewrite-budget-section">
+                    <h4>已自动跳过 / 去重槽位</h4>
+                    <ul class="auto-rewrite-budget-list">${info.skippedExtSlots.map(s => `<li><code>${escapeHtml(s.key)}</code>（${s.chars.toLocaleString()} 字）— ${escapeHtml(s.reason)}</li>`).join('')}</ul>
+                </div>` : ''}`;
+        } catch (err) {
+            body.innerHTML = `<p class="auto-rewrite-model-hint">体检失败：${escapeHtml(err?.message || String(err))}</p>`;
+        }
+    };
+
+    const openDiffModal = (preferredFloorIndex = null) => {
+        if (diffDialog) { diffDialog.close(); diffDialog.remove(); diffDialog = null; }
+        const floors = getDiffFloors ? getDiffFloors() : [];
+        const { modal, body } = createSubModal('多版本逐字对比 (Diff)', 'auto-rewrite-diff-modal');
+        diffDialog = modal;
+        modal.addEventListener('close', () => { if (diffDialog === modal) diffDialog = null; modal.remove(); });
+        if (!floors.length) {
+            body.innerHTML = '<p class="auto-rewrite-model-hint">当前聊天还没有包含多个版本（Swipe ≥ 2）的 AI 回复。</p>';
+            return;
+        }
+        let selectedFloor = floors.find(f => f.index === preferredFloorIndex) || floors[0];
+        let baseIdx = Math.max(0, selectedFloor.swipes.length - 2);
+        let targetIdx = selectedFloor.swipes.length - 1;
+        let stripAnalysis = true;
+        let foldUnchanged = false;
+
+        const renderDiff = () => {
+            const diff = computeTextDiff(selectedFloor.swipes[baseIdx] || '', selectedFloor.swipes[targetIdx] || '', { stripAnalysis });
+            const st = diff.stats;
+            const rowsHtml = diff.rows.map(row => {
+                if (row.kind === 'equal') {
+                    return foldUnchanged
+                        ? '<div class="auto-rewrite-diff-folded">…（未改动段落已折叠）…</div>'
+                        : `<div class="auto-rewrite-diff-para">${escapeHtml(row.baseText)}</div>`;
+                }
+                const segs = row.segments.map(seg => {
+                    const txt = escapeHtml(seg.text);
+                    if (seg.type === 'del') return `<del>${txt}</del>`;
+                    if (seg.type === 'add') return `<ins>${txt}</ins>`;
+                    return txt;
+                }).join('');
+                return `<div class="auto-rewrite-diff-para">${segs}</div>`;
+            }).join('');
+
+            body.innerHTML = `
+                <div class="auto-rewrite-diff-toolbar">
+                    <div class="auto-rewrite-diff-selects">
+                        <select data-diff-floor aria-label="选择楼层">
+                            ${floors.map(f => `<option value="${f.index}" ${f.index === selectedFloor.index ? 'selected' : ''}>#${f.index} ${escapeHtml(f.name)} (${f.swipes.length}版)</option>`).join('')}
+                        </select>
+                        <select data-diff-base aria-label="基准版本">
+                            ${selectedFloor.swipes.map((_, i) => `<option value="${i}" ${i === baseIdx ? 'selected' : ''}>版本 v${i + 1}</option>`).join('')}
+                        </select>
+                        <span>→</span>
+                        <select data-diff-target aria-label="对比版本">
+                            ${selectedFloor.swipes.map((_, i) => `<option value="${i}" ${i === targetIdx ? 'selected' : ''}>版本 v${i + 1}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="auto-rewrite-diff-toggles">
+                        <label><input type="checkbox" data-diff-strip ${stripAnalysis ? 'checked' : ''}> 仅看正文</label>
+                        <label><input type="checkbox" data-diff-fold ${foldUnchanged ? 'checked' : ''}> 折叠未改动</label>
+                    </div>
+                </div>
+                <div class="auto-rewrite-diff-stats">
+                    <span>新增：<b class="is-ins">+${st.addedChars} 字</b></span>
+                    <span>删去：<b class="is-del">-${st.removedChars} 字</b></span>
+                    <span>净变化：<b>${st.charDelta >= 0 ? '+' : ''}${st.charDelta} 字</b></span>
+                    <span>改写率：<b>${st.changePercent}%</b>（${st.changedParagraphs}/${st.totalParagraphs} 段）</span>
+                </div>
+                <div class="auto-rewrite-diff-box">${rowsHtml || '<p class="auto-rewrite-model-hint">两版内容为空。</p>'}</div>`;
+
+            body.querySelector('[data-diff-floor]').addEventListener('change', e => {
+                const next = floors.find(f => f.index === Number(e.target.value));
+                if (next) {
+                    selectedFloor = next;
+                    baseIdx = Math.max(0, next.swipes.length - 2);
+                    targetIdx = next.swipes.length - 1;
+                    renderDiff();
+                }
+            });
+            body.querySelector('[data-diff-base]').addEventListener('change', e => { baseIdx = Number(e.target.value); renderDiff(); });
+            body.querySelector('[data-diff-target]').addEventListener('change', e => { targetIdx = Number(e.target.value); renderDiff(); });
+            body.querySelector('[data-diff-strip]').addEventListener('change', e => { stripAnalysis = e.target.checked; renderDiff(); });
+            body.querySelector('[data-diff-fold]').addEventListener('change', e => { foldUnchanged = e.target.checked; renderDiff(); });
+        };
+        renderDiff();
+    };
+
     const openSettings = () => {
         if (dialog) { dialog.focus(); return; }
         dialog = document.createElement('dialog');
@@ -671,6 +946,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                 <span data-caption role="status"></span><span class="auto-rewrite-time" data-time></span>
             </div>
             <button type="button" data-jump><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>查看原稿</span></button>
+            <button type="button" data-diff hidden title="多版本逐字对比 (Diff)"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>对比</span></button>
         </div>
         <div class="auto-rewrite-buttons">
             <label class="auto-rewrite-quick-toggle" title="生成结束后自动重写一次"><input type="checkbox" role="switch" aria-label="自动重写" data-auto><span>自动重写</span></label>
@@ -691,6 +967,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             if (shown?.busy) void onVersions();
             else onJump(shown?.reply, shown?.link?.target);
         });
+        root.querySelector('[data-diff]').addEventListener('click', () => openDiffModal(shown?.reply?.index));
         root.querySelector('[data-auto]').addEventListener('change', event => { onAuto(event.target.checked); sync(); refresh(); });
         root.querySelector('[data-settings]').addEventListener('click', openSettings);
         return root;
@@ -783,6 +1060,9 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         jump.querySelector('span').textContent = view.busy ? '版本' : view.link?.label ?? '查看原稿';
         jump.querySelector('i').className = `fa-solid ${view.busy ? 'fa-book-open' : 'fa-clock-rotate-left'}`;
         jump.title = view.busy ? '查看历史版本，后台继续重写' : '切换正文版本';
+        const diffBtn = bar.querySelector('[data-diff]');
+        const hasMultiSwipes = Array.isArray(view.reply?.message?.swipes) && view.reply.message.swipes.length >= 2;
+        diffBtn.hidden = view.busy || !hasMultiSwipes;
         bar.querySelector('[data-auto]').checked = getSettings().auto;
         const quick = view.quick ?? { text: '', mode: 'append', open: false };
         const quickOpen = Boolean(quick.open) && !view.busy;
@@ -902,6 +1182,6 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         for (const request of requests.values()) request.abort();
         requests.clear();
         inlineNetworkLabel?.classList.remove('auto-rewrite-inline-network');
-        dialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); quickBox?.remove(); forms.clear();
+        dialog?.close(); budgetDialog?.close(); diffDialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); quickBox?.remove(); forms.clear();
     } };
 }
