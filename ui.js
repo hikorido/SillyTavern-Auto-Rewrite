@@ -251,8 +251,8 @@ function setDropdownButton(btn, items, value) {
     btn.dataset.value = value;
 }
 
-export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onLibraryChange, onRewrite, onJump, onMutation, getEcosystemCompat, getMvuDeferStatus, getPresetRouting, inspectPayloadBudget, computeTextDiff, getDiffFloors }) {
-    let settingsLauncher, settingsEntry, bar, quickBox, dialog, budgetDialog, diffDialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
+export function createRewriteUI({ getSettings, getView, onVersions, getRouting, onRoute, onRefreshModels, onMainProfile, onMainModel, onRefreshMainModels, onAuto, onMagicWandToggle, onQuickChange, onQuickHistorySettings, onLibraryChange, onRewrite, onJump, onMutation, getEcosystemCompat, getMvuDeferStatus, getPresetRouting, inspectPayloadBudget, computeTextDiff, getDiffFloors }) {
+    let settingsLauncher, settingsEntry, bar, quickBox, dialog, budgetDialog, diffDialog, quickHistoryDialog, observer, chatResizeObserver, frame, poll, clock, shown, wasBusy = false;
     const ensureBarVisible = (forceBottom = false) => {
         if (!bar?.isConnected || bar.hidden) return;
         const chat = document.getElementById('chat');
@@ -385,8 +385,25 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                     </div>
                 </div>
             </details>
+            <section class="auto-rewrite-history-settings" aria-label="即时意见历史">
+                <h4>即时意见历史</h4>
+                <label class="auto-rewrite-setting-toggle"><span>显示历史记录按钮</span><input type="checkbox" role="switch" data-quick-history-visible></label>
+                <label class="auto-rewrite-setting-toggle"><span>历史记录条数</span><select data-quick-history-limit aria-describedby="auto-rewrite-history-limit-hint">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1} 条</option>`).join('')}</select></label>
+                <p id="auto-rewrite-history-limit-hint" class="auto-rewrite-model-hint">调低条数会删除各聊天超出上限的旧记录。</p>
+                <label class="auto-rewrite-setting-toggle"><span>覆盖草稿前二次确认</span><input type="checkbox" role="switch" data-quick-history-confirm></label>
+            </section>
             <p class="auto-rewrite-status" data-status role="status"></p>`;
         root.querySelector('[data-auto]').addEventListener('change', event => { onAuto(event.target.checked); sync(); refresh(); });
+        for (const [selector, key] of [
+            ['[data-quick-history-visible]', 'showQuickHistory'],
+            ['[data-quick-history-limit]', 'quickHistoryLimit'],
+            ['[data-quick-history-confirm]', 'confirmQuickHistory'],
+        ]) {
+            root.querySelector(selector).addEventListener('change', ({ target }) => {
+                onQuickHistorySettings({ [key]: target.type === 'checkbox' ? target.checked : Number(target.value) });
+                refresh();
+            });
+        }
         root.querySelector('[data-feedback-library-placeholder]').replaceWith(library.summary());
 
         const openBtnMenu = (btn, onPick, box = btn, opts = {}) => {
@@ -546,6 +563,9 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         for (const root of forms) {
             const seq = root.dataset.formId;
             root.querySelector('[data-auto]').checked = settings.auto;
+            root.querySelector('[data-quick-history-visible]').checked = settings.showQuickHistory;
+            root.querySelector('[data-quick-history-limit]').value = String(settings.quickHistoryLimit);
+            root.querySelector('[data-quick-history-confirm]').checked = settings.confirmQuickHistory;
 
             const names = Array.from(document.querySelectorAll('#settings_preset_openai option'), option => option.text);
             for (const btn of root.querySelectorAll('[data-round-preset]')) {
@@ -900,7 +920,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         }
         if (!box.isConnected) document.body.append(box);
     };
-    let quickBoxChatKey;
+    let quickBoxChatKey, quickBoxHistory;
     const ensureQuickBox = () => {
         if (quickBox) {
             mountQuickBox(quickBox);
@@ -937,13 +957,45 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                 mode.textContent = entry.mode === 'replace' ? '仅用' : '追加';
                 button.append(text, mode);
                 button.addEventListener('click', () => {
-                    const current = shown?.quick;
-                    if (current?.text.trim() && (current.text !== entry.text || current.mode !== entry.mode)
-                        && !globalThis.confirm('用这条历史意见替换当前草稿？')) return;
-                    historyList.hidden = true;
-                    historyButton.setAttribute('aria-expanded', 'false');
-                    onQuickChange?.({ text: entry.text, mode: entry.mode });
-                    quickInput.focus();
+                    const selectedChat = quickBoxChatKey;
+                    const canApply = view => !disposed && view.reply?.key === selectedChat
+                        && view.quick?.open && !view.busy && getSettings().showQuickHistory
+                        && view.quick.history.includes(entry);
+                    const view = getView();
+                    if (!canApply(view) || quickHistoryDialog?.open) return;
+                    const current = view.quick;
+                    const apply = () => {
+                        historyList.hidden = true;
+                        historyButton.setAttribute('aria-expanded', 'false');
+                        onQuickChange?.({ text: entry.text, mode: entry.mode });
+                        quickInput.focus();
+                    };
+                    if (!getSettings().confirmQuickHistory || !current.text.trim()
+                        || (current.text === entry.text && current.mode === entry.mode)) {
+                        apply();
+                        return;
+                    }
+                    const { modal, body } = createSubModal('替换即时意见？', 'auto-rewrite-history-confirm');
+                    quickHistoryDialog = modal;
+                    modal.setAttribute('aria-label', '替换即时意见？');
+                    body.innerHTML = `<p>用这条历史意见替换当前草稿？</p>
+                        <div class="auto-rewrite-history-confirm-actions">
+                            <button type="button" data-cancel>取消</button>
+                            <button type="button" class="is-primary" data-replace>替换</button>
+                        </div>`;
+                    const cancel = body.querySelector('[data-cancel]');
+                    cancel.addEventListener('click', () => modal.close());
+                    body.querySelector('[data-replace]').addEventListener('click', () => {
+                        if (!modal.open) return;
+                        modal.close();
+                        const latest = getView();
+                        if (canApply(latest) && latest.quick.revision === current.revision) apply();
+                    });
+                    modal.addEventListener('close', () => {
+                        if (quickHistoryDialog === modal) quickHistoryDialog = null;
+                        modal.remove();
+                    });
+                    cancel.focus();
                 });
                 return button;
             });
@@ -1042,7 +1094,12 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             bar.remove();
         }
         if (!host) {
-            if (quickBox) quickBox.hidden = true;
+            quickHistoryDialog?.close();
+            if (quickBox) {
+                quickBox.hidden = true;
+                quickBox.querySelector('.auto-rewrite-quick-history-list').hidden = true;
+                quickBox.querySelector('[data-quick-history]').setAttribute('aria-expanded', 'false');
+            }
             inlineNetworkLabel?.classList.remove('auto-rewrite-inline-network');
             inlineNetworkLabel = null;
             clearInterval(clock);
@@ -1126,12 +1183,14 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             const box = ensureQuickBox();
             box.hidden = !quickOpen;
             const historyButton = box.querySelector('[data-quick-history]');
-            historyButton.hidden = !quick.history?.length;
-            if (!quickOpen || historyButton.hidden || quickBoxChatKey !== view.reply.key) {
+            historyButton.hidden = !getSettings().showQuickHistory || !quick.history?.length;
+            if (!quickOpen || historyButton.hidden || quickBoxChatKey !== view.reply.key || quickBoxHistory !== quick.history) {
+                quickHistoryDialog?.close();
                 box.querySelector('.auto-rewrite-quick-history-list').hidden = true;
                 historyButton.setAttribute('aria-expanded', 'false');
             }
             quickBoxChatKey = view.reply.key;
+            quickBoxHistory = quick.history;
             const quickInput = box.querySelector('[data-quick-input]');
             if (quickInput.value !== quick.text) {
                 quickInput.value = quick.text;
@@ -1239,6 +1298,6 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         for (const request of requests.values()) request.abort();
         requests.clear();
         inlineNetworkLabel?.classList.remove('auto-rewrite-inline-network');
-        dialog?.close(); budgetDialog?.close(); diffDialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); quickBox?.remove(); forms.clear();
+        dialog?.close(); budgetDialog?.close(); diffDialog?.close(); quickHistoryDialog?.close(); settingsLauncher?.remove(); settingsEntry?.remove(); bar?.remove(); quickBox?.remove(); forms.clear();
     } };
 }

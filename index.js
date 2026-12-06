@@ -250,7 +250,8 @@ let status = '等待下一次生成';
 const subscriptions = [];
 const quickDrafts = new Map();
 
-const quickStorageKey = key => `auto-rewrite.quick.v1:${key}`;
+const quickStoragePrefix = "auto-rewrite.quick.v1:";
+const quickStorageKey = key => quickStoragePrefix + key;
 const validQuickMode = mode => mode === 'append' || mode === 'replace';
 
 function getQuickDraft(key = chatKey()) {
@@ -263,7 +264,7 @@ function getQuickDraft(key = chatKey()) {
             if (validQuickMode(saved?.mode)) draft.mode = saved.mode;
             if (Array.isArray(saved?.history)) {
                 draft.history = saved.history.filter(entry => typeof entry?.text === 'string'
-                    && entry.text.trim() && validQuickMode(entry.mode)).slice(0, 2);
+                    && entry.text.trim() && validQuickMode(entry.mode)).slice(0, settings().quickHistoryLimit);
             }
         } catch { /* The in-memory draft remains available. */ }
         quickDrafts.set(key, draft);
@@ -299,9 +300,31 @@ function finishQuickDraft(job, success) {
         return;
     }
     const entry = { text: text.trim(), mode };
-    draft.history = [entry, ...draft.history.filter(item => item.text !== entry.text || item.mode !== mode)].slice(0, 2);
+    draft.history = [entry, ...draft.history.filter(item => item.text !== entry.text || item.mode !== mode)].slice(0, settings().quickHistoryLimit);
     if (draft.revision === revision) Object.assign(draft, { text: '', open: false, revision: revision + 1 });
     saveQuickDraft(job.key, draft);
+}
+function updateQuickHistorySettings(patch) {
+    const config = settings();
+    const previousLimit = config.quickHistoryLimit;
+    Object.assign(config, patch);
+    const limit = config.quickHistoryLimit;
+    if (limit < previousLimit) {
+        for (const draft of quickDrafts.values()) draft.history = draft.history.slice(0, limit);
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key?.startsWith(quickStoragePrefix)) continue;
+                try {
+                    const saved = JSON.parse(localStorage.getItem(key));
+                    if (!Array.isArray(saved?.history) || saved.history.length <= limit) continue;
+                    saved.history = saved.history.slice(0, limit);
+                    localStorage.setItem(key, JSON.stringify(saved));
+                } catch { /* Skip unreadable or unwritable records. */ }
+            }
+        } catch { /* In-memory history has already been trimmed. */ }
+    }
+    getContext().saveSettingsDebounced();
 }
 const routing = createModelRouting();
 const presetRouting = createPresetRouting({
@@ -316,6 +339,13 @@ function settings() {
     const all = getContext().extensionSettings;
     if (!all[KEY] || typeof all[KEY] !== 'object') all[KEY] = {};
     let changed = false;
+    const config = all[KEY];
+    if (typeof config.showQuickHistory !== 'boolean') { config.showQuickHistory = true; changed = true; }
+    if (typeof config.confirmQuickHistory !== 'boolean') { config.confirmQuickHistory = true; changed = true; }
+    if (!Number.isInteger(config.quickHistoryLimit) || config.quickHistoryLimit < 1 || config.quickHistoryLimit > 10) {
+        config.quickHistoryLimit = 2;
+        changed = true;
+    }
     if (typeof all[KEY].auto !== 'boolean') all[KEY].auto = false;
     if (typeof all[KEY].showInMagicWand !== 'boolean') all[KEY].showInMagicWand = true;
     if (typeof all[KEY].deferMvuExtraAnalysis !== 'boolean') { all[KEY].deferMvuExtraAnalysis = false; changed = true; }
@@ -774,6 +804,7 @@ export function enable() {
             getContext().saveSettingsDebounced();
         },
         onQuickChange: updateQuickDraft,
+        onQuickHistorySettings: updateQuickHistorySettings,
         onLibraryChange: () => { getContext().saveSettingsDebounced(); },
         getEcosystemCompat: detectEcosystemCompat,
         getMvuDeferStatus: () => inspectMvuExtraStatus(getContext()),

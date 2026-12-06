@@ -2099,3 +2099,38 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
 .auto-rewrite-quick-history-list > button > small {
     flex: none;
 }
+
+.auto-rewrite-quick-history-list {
+    max-height: min(45vh, 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.auto-rewrite-history-settings h4 { margin: 0 0 4px; }
+#auto-rewrite-settings-dialog .auto-rewrite-history-settings .auto-rewrite-setting-toggle {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+}
+.auto-rewrite-history-settings select {
+    width: auto;
+    min-width: 64px;
+    background: #f9fcff;
+    border-color: var(--ar-accent-line);
+    color: var(--ar-accent-ink);
+}
+.auto-rewrite-dialog.auto-rewrite-history-confirm:not(.auto-rewrite-library-dialog) {
+    width: min(360px, calc(100vw - 24px));
+    margin: auto;
+}
+.auto-rewrite-history-confirm .auto-rewrite-submodal-body { padding: 0; }
+.auto-rewrite-history-confirm p { margin: 0; }
+.auto-rewrite-history-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.auto-rewrite-history-confirm-actions button.is-primary {
+    background: var(--ar-accent-deep);
+    color: #f9fcff;
+}
+.auto-rewrite-history-confirm-actions button.is-primary:hover { background: var(--ar-accent); }
