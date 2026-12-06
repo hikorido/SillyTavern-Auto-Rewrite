@@ -358,7 +358,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                     <div class="auto-rewrite-route-title"><span class="auto-rewrite-role-tag">聊天模型（全局）</span></div>
                     <div class="auto-rewrite-route-fields">
                         <div class="auto-rewrite-label"><span>API 配置</span><button type="button" class="auto-rewrite-select-btn" data-main-profile aria-haspopup="listbox" aria-expanded="false" aria-label="主 API 连接配置"><span class="auto-rewrite-select-text" data-btn-label></span><span class="auto-rewrite-select-tag" data-btn-tag hidden></span><i class="fa-solid fa-chevron-down auto-rewrite-caret" aria-hidden="true"></i></button></div>
-                        <div class="auto-rewrite-label"><span>模型型号</span><div class="auto-rewrite-combo"><input type="text" autocomplete="off" spellcheck="false" data-main-model aria-label="主 API 模型型号"><button type="button" class="auto-rewrite-combo-btn auto-rewrite-picker-btn" data-main-picker aria-haspopup="listbox" aria-expanded="false" title="从列表选择主模型" aria-label="展开主模型列表"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><button type="button" class="auto-rewrite-combo-btn" data-refresh-main title="读取主 API 的模型列表" aria-label="刷新主 API 模型列表"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></div>
+                        <div class="auto-rewrite-label"><span>模型</span><div class="auto-rewrite-combo"><input type="text" autocomplete="off" spellcheck="false" data-main-model aria-label="主 API 模型"><button type="button" class="auto-rewrite-combo-btn auto-rewrite-picker-btn" data-main-picker aria-haspopup="listbox" aria-expanded="false" title="从列表选择主模型" aria-label="展开主模型列表"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><button type="button" class="auto-rewrite-combo-btn" data-refresh-main title="读取主 API 的模型列表" aria-label="刷新主 API 模型列表"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></div>
                     </div>
                     <p class="auto-rewrite-model-hint" data-main-hint hidden></p>
                 </div>
@@ -366,7 +366,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
                     <div class="auto-rewrite-route-title"><span class="auto-rewrite-role-tag is-accent">重写专用</span></div>
                     <div class="auto-rewrite-route-fields">
                         <div class="auto-rewrite-label"><span>API 配置</span><button type="button" class="auto-rewrite-select-btn" data-profile aria-haspopup="listbox" aria-expanded="false" aria-label="重写使用的 API 配置"><span class="auto-rewrite-select-text" data-btn-label></span><span class="auto-rewrite-select-tag" data-btn-tag hidden></span><i class="fa-solid fa-chevron-down auto-rewrite-caret" aria-hidden="true"></i></button></div>
-                        <div class="auto-rewrite-label"><span>模型型号</span><div class="auto-rewrite-combo"><input type="text" autocomplete="off" spellcheck="false" data-model aria-label="重写模型型号"><button type="button" class="auto-rewrite-combo-btn auto-rewrite-picker-btn" data-model-picker aria-haspopup="listbox" aria-expanded="false" title="从列表选择重写模型" aria-label="展开重写模型列表"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><button type="button" class="auto-rewrite-combo-btn" data-refresh-models title="读取重写 API 的模型列表" aria-label="刷新重写模型列表"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></div>
+                        <div class="auto-rewrite-label"><span>模型</span><div class="auto-rewrite-combo"><input type="text" autocomplete="off" spellcheck="false" data-model aria-label="重写模型"><button type="button" class="auto-rewrite-combo-btn auto-rewrite-picker-btn" data-model-picker aria-haspopup="listbox" aria-expanded="false" title="从列表选择重写模型" aria-label="展开重写模型列表"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button><button type="button" class="auto-rewrite-combo-btn" data-refresh-models title="读取重写 API 的模型列表" aria-label="刷新重写模型列表"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></div>
                     </div>
                     <p class="auto-rewrite-model-hint" data-model-hint></p>
                 </div>
@@ -374,13 +374,15 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             <details class="auto-rewrite-model-card auto-rewrite-extra-card" data-eco-card aria-label="生态兼容与体量体检">
                 <summary class="auto-rewrite-disclosure"><b>生态兼容与体量体检</b><span data-eco-summary></span></summary>
                 <div class="auto-rewrite-extra-body">
-                    <div class="auto-rewrite-eco-pills" data-eco-pills></div>
+                    <ul class="auto-rewrite-eco-connections" data-eco-connections aria-label="连接状态"></ul>
                     <div class="auto-rewrite-eco-actions">
-                        <button type="button" class="auto-rewrite-primary-btn" data-open-budget><i class="fa-solid fa-gauge-high" aria-hidden="true"></i><span>预览输入体量（零消耗）</span></button>
-                        <button type="button" class="auto-rewrite-mini-btn" data-open-diff><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>版本对比 (Diff)</span></button>
+                        <button type="button" class="auto-rewrite-mini-btn" data-open-budget aria-label="体量预览，零消耗" title="预览输入体量（零消耗）">体量预览</button>
+                        <button type="button" class="auto-rewrite-mini-btn" data-open-diff>版本对比</button>
                     </div>
-                    <label class="auto-rewrite-setting-toggle auto-rewrite-sub-toggle"><span><b>MVU「额外模型解析」延迟联动</b></span><input type="checkbox" data-mvu-defer></label>
-                    <p class="auto-rewrite-model-hint" data-mvu-defer-hint></p>
+                    <div class="auto-rewrite-eco-mvu">
+                        <label class="auto-rewrite-setting-toggle"><span><b>MVU 额外模型解析延迟联动</b></span><input type="checkbox" role="switch" data-mvu-defer aria-describedby="auto-rewrite-mvu-hint"></label>
+                        <p id="auto-rewrite-mvu-hint" class="auto-rewrite-model-hint" data-mvu-defer-hint></p>
+                    </div>
                 </div>
             </details>
             <p class="auto-rewrite-status" data-status role="status"></p>`;
@@ -680,12 +682,12 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
             const eco = getEcosystemCompat ? getEcosystemCompat() : { mvu: false, baibai: false, qqj: false, acu: false };
             const connectedCount = [eco.mvu, eco.baibai, eco.qqj, eco.acu].filter(Boolean).length;
             root.querySelector('[data-eco-summary]').textContent = `${connectedCount}/4 已连接`;
-            root.querySelector('[data-eco-pills]').innerHTML = [
+            root.querySelector('[data-eco-connections]').innerHTML = [
                 ['MVU', eco.mvu],
                 ['柏宝书', eco.baibai],
                 ['千千结', eco.qqj],
                 ['数据库', eco.acu],
-            ].map(([label, ok]) => `<span class="auto-rewrite-eco-pill ${ok ? 'is-ok' : ''}">${label}：${ok ? '已连接' : '未检测到'}</span>`).join('');
+            ].map(([label, ok]) => `<li><b>${label}</b><small class="${ok ? 'is-ok' : ''}">${ok ? '已连接' : '未检测到'}</small></li>`).join('');
             const mvuDeferToggle = root.querySelector('[data-mvu-defer]');
             mvuDeferToggle.checked = Boolean(settings.deferMvuExtraAnalysis);
             mvuDeferToggle.disabled = busy;
@@ -1038,7 +1040,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
 
         // This status is optional on upstream SillyTavern. Its label is replaced
         // per request, so the label from the initial reply cannot enter this row.
-        const transportLabel = view.receiving && view.canBrowse
+        const transportLabel = view.receiving && view.showNetworkStatus
             ? document.querySelector('#generation_network_status:not([hidden]) > [role="status"]') : null;
         const networkLabel = transportLabel !== view.networkLabelAtStart ? transportLabel : null;
         if (networkLabel !== inlineNetworkLabel) {

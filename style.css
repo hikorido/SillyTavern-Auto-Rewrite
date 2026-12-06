@@ -1884,14 +1884,12 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
 
 .auto-rewrite-inj-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .auto-rewrite-inj-tpl-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.auto-rewrite-mini-btn, .auto-rewrite-primary-btn {
+.auto-rewrite-mini-btn {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 4px 9px; border-radius: 7px; font-size: .78em; font-weight: 600; cursor: pointer;
     border: 1px solid rgba(81, 113, 132, .28); background: #B8CDDD; color: #3E5B6D;
 }
 .auto-rewrite-mini-btn:hover { background: #ACC4D6; }
-.auto-rewrite-primary-btn { background: #517184; color: #fff; border-color: #517184; }
-.auto-rewrite-primary-btn:hover { filter: brightness(1.08); }
 
 .auto-rewrite-inj-list { display: flex; flex-direction: column; gap: 8px; }
 .auto-rewrite-inj-item {
@@ -1908,16 +1906,99 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
 }
 .auto-rewrite-inj-content { width: 100%; font-size: .82em !important; line-height: 1.45; resize: vertical; }
 
-.auto-rewrite-eco-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.auto-rewrite-eco-pill {
-    padding: 3px 9px; border-radius: 999px; font-size: .76em; font-weight: 600;
-    border: 1px solid rgba(81, 113, 132, .26); background: rgba(255, 255, 255, .6); color: #3E5B6D;
+#auto-rewrite-settings-dialog {
+    --ar-settings-line: #cadce9;
+    --ar-settings-muted: #4b6477;
+    --SmartThemeBorderColor: #b7cddd;
+    --SmartThemeBodyColor: #20394d;
+    width: min(520px, calc(100vw - 20px));
+    padding: 0;
+    border-radius: 12px;
+    background: #eff7fc;
+    color: #20394d;
+    text-shadow: none;
 }
-.auto-rewrite-eco-pill.is-ok { background: rgba(46, 139, 87, .14); color: #1f6b43; border-color: rgba(46, 139, 87, .32); }
-.auto-rewrite-eco-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.auto-rewrite-sub-toggle { margin: 0; }
-[data-mvu-defer-hint][data-state="ready"] { color: #1f6b43; }
-[data-mvu-defer-hint][data-state="need_disable_auto"] { color: #9c2720; }
+#auto-rewrite-settings-dialog > .auto-rewrite-dialog-heading {
+    margin: 0;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ar-settings-line);
+}
+#auto-rewrite-settings-dialog > .auto-rewrite-controls {
+    container-type: inline-size;
+    gap: 0;
+    padding: 0 16px;
+}
+#auto-rewrite-settings-dialog .auto-rewrite-controls > :is(section, details, label) {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--ar-settings-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+#auto-rewrite-settings-dialog .auto-rewrite-controls > :is(section, label) { padding: 8px 0; }
+#auto-rewrite-settings-dialog .auto-rewrite-preset-card h4 { margin-bottom: 6px; }
+#auto-rewrite-settings-dialog .auto-rewrite-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#auto-rewrite-settings-dialog .auto-rewrite-disclosure {
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 2px 6px 0;
+}
+#auto-rewrite-settings-dialog .auto-rewrite-disclosure b { flex: 0 1 auto; min-width: 0; }
+#auto-rewrite-settings-dialog .auto-rewrite-disclosure span { color: var(--ar-settings-muted); opacity: 1; }
+#auto-rewrite-settings-dialog .auto-rewrite-route-group { margin: 0 0 8px; }
+#auto-rewrite-settings-dialog .auto-rewrite-extra-body { padding: 2px 0 10px; border-top: 0; }
+#auto-rewrite-settings-dialog .auto-rewrite-model-hint,
+#auto-rewrite-settings-dialog .auto-rewrite-status { color: var(--ar-settings-muted); opacity: 1; }
+#auto-rewrite-settings-dialog .auto-rewrite-status { margin: 0; padding-block: 8px; }
+#auto-rewrite-settings-dialog .auto-rewrite-status:empty { display: none; }
+#auto-rewrite-settings-dialog :is(.auto-rewrite-select-btn, .auto-rewrite-combo, .auto-rewrite-mini-btn, .auto-rewrite-library-manage) {
+    background: #f9fcff;
+    border-color: #b7cddd;
+    color: #20394d;
+    text-shadow: none;
+}
+#auto-rewrite-settings-dialog :is(.auto-rewrite-select-btn, .auto-rewrite-mini-btn, .auto-rewrite-library-manage):not(:disabled):hover {
+    background: #e4f0f9;
+}
+.auto-rewrite-eco-connections, .auto-rewrite-eco-actions { display: grid; gap: 7px; }
+.auto-rewrite-eco-connections {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: .85em;
+}
+.auto-rewrite-eco-connections small { display: block; color: var(--ar-settings-muted); }
+.auto-rewrite-eco-connections .is-ok { color: #24604d; }
+.auto-rewrite-eco-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#auto-rewrite-settings-dialog .auto-rewrite-eco-actions button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: #245779;
+}
+.auto-rewrite-eco-mvu { border-top: 1px solid var(--ar-settings-line); padding-top: 4px; }
+#auto-rewrite-settings-dialog .auto-rewrite-eco-mvu .auto-rewrite-setting-toggle {
+    min-height: 36px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+}
+#auto-rewrite-settings-dialog [data-mvu-defer-hint][data-state="ready"] { color: #24604d; }
+#auto-rewrite-settings-dialog [data-mvu-defer-hint][data-state="need_disable_auto"] { color: #9c2720; }
+@container (max-width: 400px) {
+    .auto-rewrite-eco-connections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 290px) {
+    #auto-rewrite-settings-dialog .auto-rewrite-route-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+    #auto-rewrite-settings-dialog :is(.auto-rewrite-disclosure, .auto-rewrite-setting-toggle, .auto-rewrite-select-btn, .auto-rewrite-combo, .auto-rewrite-library-manage),
+    #auto-rewrite-settings-dialog .auto-rewrite-eco-actions button,
+    #auto-rewrite-settings-dialog .auto-rewrite-eco-mvu .auto-rewrite-setting-toggle { min-height: 44px; }
+}
 
 /* 二级轻量弹窗（体量体检 & Diff） */
 .auto-rewrite-submodal { width: min(760px, 94vw); max-height: 84vh; }

@@ -370,9 +370,22 @@ function latestReply(ctx = getContext()) {
     return { key: chatKey(ctx), index: ctx.chat.length - 1, message, text: message.mes, swipeId: message.swipe_id ?? 0 };
 }
 
+let readOnlySwipePicker = null;
+let swipePickerProbe;
+
+function detectSwipePicker() {
+    swipePickerProbe ??= import('../../../swipe-picker.js')
+        .then(({ openReadOnlySwipePicker }) => {
+            if (typeof openReadOnlySwipePicker !== 'function') return;
+            readOnlySwipePicker = openReadOnlySwipePicker;
+            ui?.refresh();
+        }, () => { /* This host does not provide the picker module. */ });
+}
+
 function view() {
     const ctx = getContext();
-    const reply = running && chatKey(ctx) === running.key && ctx.chat[running.index] === running.source
+    const currentJob = running && chatKey(ctx) === running.key && ctx.chat[running.index] === running.source;
+    const reply = currentJob
         ? liveReply(running) ?? { ...running.attempt, message: running.source, preview: !running.cancelled } : latestReply(ctx);
     const saved = reply?.message.extra?.[REVISION];
     const blocker = rewriteBlocker(ctx);
@@ -384,7 +397,8 @@ function view() {
         stopping: Boolean(running?.stopRequested), stopped: Boolean(saved?.stopped),
         networkLabelAtStart: running?.networkLabelAtStart,
         receiving: Boolean(running?.generating && !running.generationFinished && !running.replyReceived && !running.stopRequested && !running.cancelled),
-        canBrowse: Boolean(running && !running.cancelled && chatKey(ctx) === running.key && ctx.chat[running.index] === running.source),
+        showNetworkStatus: Boolean(currentJob && !running.cancelled),
+        canBrowse: Boolean(readOnlySwipePicker && currentJob && !running.cancelled),
         idle: !blocker, canRewrite: !running && !busyComposer && (!blocker || blocker === '正在保存聊天'),
         waiting, waitingReason: waiting ? manualWait.blocker : '',
         blocker, composerBusy: busyComposer, timing: running?.timing ?? saved?.timing,
@@ -393,17 +407,11 @@ function view() {
 
 async function openVersions() {
     const job = running;
-    if (!job || !sameJob(job) || getContext().chat[job.index] !== job.source) return;
+    if (!readOnlySwipePicker || !job || !sameJob(job) || getContext().chat[job.index] !== job.source) return;
     try {
-        const { openReadOnlySwipePicker } = await import('../../../swipe-picker.js');
-        if (typeof openReadOnlySwipePicker !== 'function') {
-            globalThis.toastr?.info('当前酒馆版本未提供生成期间的原生版本记录。');
-            return;
-        }
-        if (!sameJob(job) || getContext().chat[job.index] !== job.source) return;
         const swipes = job.original.swipes?.length ? [...job.original.swipes] : [job.original.mes];
         swipes[job.attempt.swipeId] = job.attempt.text;
-        await openReadOnlySwipePicker(job.index, { ...job.original, swipes, swipe_id: job.attempt.swipeId }, { depth: 0 });
+        await readOnlySwipePicker(job.index, { ...job.original, swipes, swipe_id: job.attempt.swipeId }, { depth: 0 });
     } catch (error) {
         console.warn('[Auto Rewrite] Opening version history', error);
         globalThis.toastr?.warning('未能打开原生版本记录。');
@@ -712,6 +720,7 @@ export function enable() {
     if (installed) return;
     globalThis[RUNTIME]?.disable?.();
     installed = true;
+    detectSwipePicker();
     scheduler = createBackgroundScheduler(drainQueue);
     globalThis[RUNTIME] = { disable };
     const { eventTypes: events } = getContext();
