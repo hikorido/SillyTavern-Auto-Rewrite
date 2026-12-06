@@ -2047,3 +2047,55 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
 .auto-rewrite-diff-box del { background: rgba(203, 58, 49, .16); color: #9c2720; text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
 .auto-rewrite-diff-box ins { background: rgba(42, 143, 86, .18); color: #19693b; text-decoration: none; padding: 0 2px; border-radius: 3px; }
 .auto-rewrite-diff-folded { font-size: .8em; color: #517184; opacity: .78; font-style: italic; background: rgba(81, 113, 132, .08); padding: 4px 8px; border-radius: 6px; }
+
+.auto-rewrite-quick-box .auto-rewrite-quick-history {
+    width: 32px;
+    min-width: 32px;
+    padding: 0 !important;
+}
+.auto-rewrite-quick-box .auto-rewrite-quick-history[aria-expanded="true"] {
+    background: #B8CDDD !important;
+}
+.auto-rewrite-quick-history[hidden],
+.auto-rewrite-quick-history-list[hidden] {
+    display: none !important;
+}
+.auto-rewrite-quick-history-list {
+    position: absolute;
+    inset: auto 8px calc(100% + 6px) auto;
+    width: min(320px, calc(100% - 16px));
+    display: grid;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--ar-accent-line);
+    border-radius: 8px;
+    background: #C8D9E6;
+    box-shadow: 0 6px 18px rgba(62, 91, 109, .16);
+}
+.auto-rewrite-quick-history-list > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 8px;
+    border: 1px solid var(--ar-hairline);
+    border-radius: 6px;
+    background: #E5EEF5;
+    color: #3E5B6D;
+    font: inherit;
+    font-size: .82em;
+    cursor: pointer;
+}
+.auto-rewrite-quick-history-list > button:hover {
+    background: #DCE7F0;
+}
+.auto-rewrite-quick-history-list > button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.auto-rewrite-quick-history-list > button > small {
+    flex: none;
+}

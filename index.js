@@ -250,21 +250,58 @@ let status = '等待下一次生成';
 const subscriptions = [];
 const quickDrafts = new Map();
 
+const quickStorageKey = key => `auto-rewrite.quick.v1:${key}`;
+const validQuickMode = mode => mode === 'append' || mode === 'replace';
+
 function getQuickDraft(key = chatKey()) {
     let draft = quickDrafts.get(key);
     if (!draft) {
-        draft = { text: '', mode: 'append', open: false };
+        draft = { text: '', mode: 'append', open: false, history: [], revision: 0 };
+        try {
+            const saved = JSON.parse(localStorage.getItem(quickStorageKey(key)) ?? 'null');
+            if (typeof saved?.text === 'string') draft.text = saved.text;
+            if (validQuickMode(saved?.mode)) draft.mode = saved.mode;
+            if (Array.isArray(saved?.history)) {
+                draft.history = saved.history.filter(entry => typeof entry?.text === 'string'
+                    && entry.text.trim() && validQuickMode(entry.mode)).slice(0, 2);
+            }
+        } catch { /* The in-memory draft remains available. */ }
         quickDrafts.set(key, draft);
     }
     return draft;
 }
 
+function saveQuickDraft(key, { text, mode, history }) {
+    try {
+        localStorage.setItem(quickStorageKey(key), JSON.stringify({ text, mode, history }));
+    } catch { /* The in-memory draft remains available. */ }
+}
+
 function updateQuickDraft(patch = {}) {
-    const draft = getQuickDraft();
-    if (typeof patch.text === 'string') draft.text = patch.text;
-    if (patch.mode === 'append' || patch.mode === 'replace') draft.mode = patch.mode;
+    const key = chatKey();
+    const draft = getQuickDraft(key);
+    const text = typeof patch.text === 'string' ? patch.text : draft.text;
+    const mode = validQuickMode(patch.mode) ? patch.mode : draft.mode;
+    if (text !== draft.text || mode !== draft.mode) {
+        Object.assign(draft, { text, mode, revision: draft.revision + 1 });
+        saveQuickDraft(key, draft);
+    }
     if (typeof patch.open === 'boolean') draft.open = patch.open;
     ui?.refresh();
+}
+
+function finishQuickDraft(job, success) {
+    const { text, mode, revision } = job.quickUsed;
+    if (!text.trim()) return;
+    const draft = getQuickDraft(job.key);
+    if (!success) {
+        if (chatKey() === job.key && draft.text.trim()) draft.open = true;
+        return;
+    }
+    const entry = { text: text.trim(), mode };
+    draft.history = [entry, ...draft.history.filter(item => item.text !== entry.text || item.mode !== mode)].slice(0, 2);
+    if (draft.revision === revision) Object.assign(draft, { text: '', open: false, revision: revision + 1 });
+    saveQuickDraft(job.key, draft);
 }
 const routing = createModelRouting();
 const presetRouting = createPresetRouting({
@@ -580,7 +617,7 @@ ${quickText}`)
     const job = { id: `rewrite-${now.toString(36)}-${Math.random().toString(36).slice(2)}`,
         key: attempt.key, index: attempt.index, attempt, source: attempt.message,
         original: structuredClone(attempt.message), prefix: ctx.chat.slice(0, attempt.index),
-        cancelled: false, generating: false, automatic, notice: notice ?? beginNotice(), quickUsedText: quickText,
+        cancelled: false, generating: false, automatic, notice: notice ?? beginNotice(), quickUsed: { text: quick.text, mode: quickMode, revision: quick.revision },
         timing: { startedAt: automatic && Number.isFinite(firstStarted) ? Math.min(firstStarted, now) : now, rewriteStartedAt: now } };
     running = job;
     setStatus('正在准备重写');
@@ -647,13 +684,7 @@ ${quickText}`)
         if (job.inplace) await commitInplace(job, last);
         else await collapse(job, last);
         job.completed = true;
-        if (!job.stopRequested && !job.cancelled && job.quickUsedText) {
-            const currentQuick = getQuickDraft(job.key);
-            if (currentQuick.text.trim() === job.quickUsedText) {
-                currentQuick.text = '';
-                currentQuick.open = false;
-            }
-        }
+        finishQuickDraft(job, !job.stopRequested && !job.cancelled && chatKey() === job.key);
         setStatus(job.stopRequested ? '已停止，当前重写稿已保留，原稿仍在上一版' : '重写已完成，原稿已保存为上一版');
         if (job.mvuDeferred && !job.stopRequested && !job.cancelled) {
             setTimeout(async () => {
@@ -684,12 +715,13 @@ ${quickText}`)
             const restored = await (job.inplace ? restoreInplace(job) : restore(job)).catch(cleanupError => { console.error('[Auto Rewrite] Cleanup', cleanupError); return false; });
             if (installed && chatKey() === job.key) {
                 setStatus(restored ? job.cancelled ? '重写已取消，原稿已恢复' : '重写未完成，原稿已保留' : '聊天已变化，保留记录供检查，未覆盖新内容');
-                if (!job.cancelled) globalThis.toastr?.warning(`${status}：${error.message}`);
+                if (!job.cancelled) globalThis.toastr?.warning(`${status}：${error.message}${job.quickUsed.text.trim() ? '。即时意见草稿已保留。' : ''}`);
             }
         } else if (installed && chatKey() === job.key) {
             setStatus('回复版本已保留，保存或界面更新未完成');
             globalThis.toastr?.warning(status);
         }
+        finishQuickDraft(job, false);
         if (!job.cancelled) console.error('[Auto Rewrite]', error);
     } finally {
         clearInplacePrompts(job);

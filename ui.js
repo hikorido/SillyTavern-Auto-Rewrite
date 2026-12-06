@@ -900,6 +900,7 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         }
         if (!box.isConnected) document.body.append(box);
     };
+    let quickBoxChatKey;
     const ensureQuickBox = () => {
         if (quickBox) {
             mountQuickBox(quickBox);
@@ -912,11 +913,52 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         box.innerHTML = `<div class="auto-rewrite-quick-body">
             <textarea class="auto-rewrite-quick-input" rows="1" placeholder="输入即时修改意见…（Ctrl+Enter 立即重写）" aria-label="即时修改意见" data-quick-input></textarea>
             <div class="auto-rewrite-quick-actions">
+                <button type="button" class="auto-rewrite-quick-mode auto-rewrite-quick-history" data-quick-history aria-label="最近意见" title="最近意见" aria-expanded="false" aria-controls="auto-rewrite-quick-history" hidden><i class="fa-solid fa-clock" aria-hidden="true"></i></button>
                 <button type="button" class="auto-rewrite-quick-mode" data-quick-mode data-mode="append" title="点击切换：追加到常驻意见末尾 / 仅使用本条即时意见">追加</button>
                 <button type="button" class="auto-rewrite-primary auto-rewrite-quick-run" data-quick-run title="按当前即时修改意见立即重写"><i class="fa-solid fa-play" aria-hidden="true"></i><span>立即重写</span></button>
             </div>
-        </div>`;
+        </div><div id="auto-rewrite-quick-history" class="auto-rewrite-quick-history-list" role="group" aria-label="最近意见" hidden></div>`;
         const quickInput = box.querySelector('[data-quick-input]');
+        const historyButton = box.querySelector('[data-quick-history]');
+        const historyList = box.querySelector('.auto-rewrite-quick-history-list');
+        historyButton.addEventListener('click', () => {
+            if (!historyList.hidden) {
+                historyList.hidden = true;
+                historyButton.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            const entries = (shown?.quick?.history ?? []).map(entry => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.title = entry.text;
+                const text = document.createElement('span');
+                text.textContent = entry.text;
+                const mode = document.createElement('small');
+                mode.textContent = entry.mode === 'replace' ? '仅用' : '追加';
+                button.append(text, mode);
+                button.addEventListener('click', () => {
+                    const current = shown?.quick;
+                    if (current?.text.trim() && (current.text !== entry.text || current.mode !== entry.mode)
+                        && !globalThis.confirm('用这条历史意见替换当前草稿？')) return;
+                    historyList.hidden = true;
+                    historyButton.setAttribute('aria-expanded', 'false');
+                    onQuickChange?.({ text: entry.text, mode: entry.mode });
+                    quickInput.focus();
+                });
+                return button;
+            });
+            historyList.replaceChildren(...entries);
+            historyList.hidden = false;
+            historyButton.setAttribute('aria-expanded', 'true');
+        });
+        box.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || historyList.hidden) return;
+            event.preventDefault();
+            event.stopPropagation();
+            historyList.hidden = true;
+            historyButton.setAttribute('aria-expanded', 'false');
+            historyButton.focus();
+        }, true);
         quickInput.addEventListener('input', () => {
             resizeQuickInput(quickInput);
             onQuickChange?.({ text: quickInput.value });
@@ -1083,6 +1125,13 @@ export function createRewriteUI({ getSettings, getView, onVersions, getRouting, 
         if (quickOpen || quickBox) {
             const box = ensureQuickBox();
             box.hidden = !quickOpen;
+            const historyButton = box.querySelector('[data-quick-history]');
+            historyButton.hidden = !quick.history?.length;
+            if (!quickOpen || historyButton.hidden || quickBoxChatKey !== view.reply.key) {
+                box.querySelector('.auto-rewrite-quick-history-list').hidden = true;
+                historyButton.setAttribute('aria-expanded', 'false');
+            }
+            quickBoxChatKey = view.reply.key;
             const quickInput = box.querySelector('[data-quick-input]');
             if (quickInput.value !== quick.text) {
                 quickInput.value = quick.text;
