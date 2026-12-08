@@ -1,5 +1,56 @@
 import { getContext } from '../../../extensions.js';
-import { extractProse } from './diff-engine.js';
+
+const ANALYSIS_TAG_PATTERNS= [
+    /<prex\b[^>]*>[\s\S]*?<\/prex>/gi,
+    /<pre\b[^>]*>[\s\S]*?<\/pre>/gi,
+    /<thinking\b[^>]*>[\s\S]*?<\/thinking>/gi,
+    /<thought\b[^>]*>[\s\S]*?<\/thought>/gi,
+    /<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable>/gi,
+    /<JSONPatch\b[^>]*>[\s\S]*?<\/JSONPatch>/gi,
+    /<status_block\b[^>]*>[\s\S]*?<\/status_block>/gi,
+];
+
+/**
+ * Separates story prose from analysis/thinking/variable wrapper tags.
+ * Also handles malformed <pre>...<pre> double opening tag pairs.
+ */
+function extractProse(rawText, { stripAnalysis = true } = {}) {
+    const raw = String(rawText ?? '');
+    if (!stripAnalysis) {
+        return { prose: raw.trim(), extractedNotes: '', hadAnalysis: false };
+    }
+
+    let working = raw;
+    const notes = [];
+
+    const malformedPre = working.match(/<pre\b[^>]*>([\s\S]*?)<pre\b[^>]*>/i);
+    if (malformedPre && !/<\/pre>/i.test(malformedPre[0])) {
+        notes.push(malformedPre[1].trim());
+        working = working.replace(malformedPre[0], '');
+    }
+
+    for (const pattern of ANALYSIS_TAG_PATTERNS) {
+        working = working.replace(pattern, match => {
+            const inner = match.replace(/^<[^>]+>|<\/[^>]+>$/g, '').trim();
+            if (inner) notes.push(inner);
+            return '';
+        });
+    }
+
+    const contentMatch = working.match(/<content\b[^>]*>([\s\S]*?)<\/content>/i);
+    if (contentMatch && contentMatch[1].trim()) {
+        working = contentMatch[1];
+    } else {
+        working = working.replace(/<\/?content\b[^>]*>/gi, '');
+    }
+
+    const prose = working.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return {
+        prose: prose || raw.trim(),
+        extractedNotes: notes.join('\n\n---\n\n'),
+        hadAnalysis: notes.length > 0,
+    };
+}
 
 const BAIBAI_KEYS = new Set([
     'baibai_book_memory',
