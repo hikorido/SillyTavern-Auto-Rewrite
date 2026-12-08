@@ -12,7 +12,6 @@ import { createStaleStreamGuard } from './stream-guard.js';
 import { inspectMvuExtraStatus, prepareDeferredMvuForJob, rollbackDeferredMvuSeed, triggerMvuExtraAnalysis } from './mvu-defer.js';
 import { normalizeRewriterPromptSettings, buildRewriterPromptPlan, applyRewriterExtensionPrompts, clearRewriterExtraPrompts } from './rewriter-prompt.js';
 import { detectEcosystemCompat, inspectPayloadBudget } from './eco-inspector.js';
-import { computeTextDiff } from './diff-engine.js';
 import { normalizeEntry, ensureFeedbackLibrary, composedFeedback, rebindCharacter } from './feedback-library.js';
 import { createBackgroundScheduler, disposeBackgroundDelays } from './background-scheduler.js';
 import { mvuBusy, mvuFeedback, prepareMvu, resetMvuFeedback, finishMvu, syncMvuChat, waitMvuWindow } from './mvu-compat.js';
@@ -820,21 +819,7 @@ export function enable() {
                 maxInputChars: 0,
             });
         },
-        computeTextDiff,
-        getDiffFloors: () => {
-            const ctx = getContext();
-            const list = Array.isArray(ctx?.chat) ? ctx.chat : [];
-            const floors = [];
-            for (let i = list.length - 1; i >= 0; i--) {
-                const m = list[i];
-                if (!m || m.is_user || m.is_system) continue;
-                const swipes = Array.isArray(m.swipes) && m.swipes.length ? m.swipes : [m.mes || ''];
-                if (swipes.length >= 2) {
-                    floors.push({ index: i, name: m.name || ctx.name2 || 'AI', swipes, swipeId: m.swipe_id ?? 0 });
-                }
-            }
-            return floors;
-        } });
+    });
     ui.install();
     subscribe(events.APP_READY, () => { ui?.install(); void recoverInterrupted(); });
     subscribe(events.SETTINGS_LOADED, () => { ui?.sync(); ui?.refresh(); });

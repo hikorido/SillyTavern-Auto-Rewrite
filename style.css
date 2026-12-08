@@ -1877,7 +1877,7 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
     .auto-rewrite-preset-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* === 生态体检 / 提示词注入 / 多版本 Diff 轻量化扩展样式 === */
+/* === 生态体检 / 提示词注入 轻量化扩展样式 === */
 .auto-rewrite-extra-card > summary { list-style: none; }
 .auto-rewrite-extra-card > summary::-webkit-details-marker { display: none; }
 .auto-rewrite-extra-body { display: flex; flex-direction: column; gap: 9px; padding-top: 8px; border-top: 1px solid rgba(81, 113, 132, .18); }
@@ -2000,9 +2000,8 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
     #auto-rewrite-settings-dialog .auto-rewrite-eco-mvu .auto-rewrite-setting-toggle { min-height: 44px; }
 }
 
-/* 二级轻量弹窗（体量体检 & Diff） */
+/* 二级轻量弹窗（体量体检） */
 .auto-rewrite-submodal { width: min(760px, 94vw); max-height: 84vh; }
-.auto-rewrite-diff-modal { width: min(820px, 95vw); }
 .auto-rewrite-submodal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; color: #3E5B6D; }
 
 .auto-rewrite-budget-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -2021,32 +2020,6 @@ button.auto-rewrite-select-btn:not(:disabled):active { transform: scale(.985); }
 .auto-rewrite-bar-track { height: 7px; background: rgba(81, 113, 132, .14); border-radius: 999px; overflow: hidden; }
 .auto-rewrite-bar-fill { height: 100%; background: #517184; border-radius: 999px; }
 .auto-rewrite-budget-list { margin: 0; padding-left: 18px; font-size: .82em; line-height: 1.65; }
-
-.auto-rewrite-diff-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.auto-rewrite-diff-selects { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.auto-rewrite-diff-selects select {
-    padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(81, 113, 132, .3);
-    background: #fff; color: #3E5B6D; font-size: .84em;
-}
-.auto-rewrite-diff-toggles { display: flex; align-items: center; gap: 12px; font-size: .82em; }
-.auto-rewrite-diff-toggles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.auto-rewrite-diff-stats {
-    display: flex; gap: 12px; flex-wrap: wrap; font-size: .82em;
-    background: rgba(255, 255, 255, .75); border: 1px solid rgba(81, 113, 132, .22);
-    border-radius: 8px; padding: 7px 10px;
-}
-.auto-rewrite-diff-stats .is-ins { color: #19693b; }
-.auto-rewrite-diff-stats .is-del { color: #9c2720; }
-.auto-rewrite-diff-box {
-    background: rgba(255, 255, 255, .85); border: 1px solid rgba(81, 113, 132, .22);
-    border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
-    line-height: 1.75; font-size: .9em; max-height: 52vh; overflow-y: auto;
-}
-.auto-rewrite-diff-para { padding-bottom: 8px; border-bottom: 1px dashed rgba(81, 113, 132, .18); white-space: pre-wrap; }
-.auto-rewrite-diff-para:last-child { border-bottom: 0; padding-bottom: 0; }
-.auto-rewrite-diff-box del { background: rgba(203, 58, 49, .16); color: #9c2720; text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
-.auto-rewrite-diff-box ins { background: rgba(42, 143, 86, .18); color: #19693b; text-decoration: none; padding: 0 2px; border-radius: 3px; }
-.auto-rewrite-diff-folded { font-size: .8em; color: #517184; opacity: .78; font-style: italic; background: rgba(81, 113, 132, .08); padding: 4px 8px; border-radius: 6px; }
 
 .auto-rewrite-quick-box .auto-rewrite-quick-history {
     width: 32px;
